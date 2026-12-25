@@ -42,10 +42,11 @@ $source = gh issue view 85 --repo komed-uth/Game-QA-Portfolio --json number,titl
 if ($LASTEXITCODE -ne 0) { throw 'Issue source read failed' }
 [IO.File]::WriteAllText((Join-Path (Get-Location) '.scratch/issue-source.json'), "[$($source -join [Environment]::NewLine)]", [Text.UTF8Encoding]::new($false))
 node scripts/bounded-inspection.mjs --source .scratch/issue-source.json --headings 85
-node scripts/bounded-inspection.mjs --source .scratch/issue-source.json --section '85:Testing Decisions'
+node scripts/bounded-inspection.mjs --source .scratch/issue-source.json --section '85:Testing Decisions > #103 retrospective addition (2026-10-14)'
+node scripts/bounded-inspection.mjs --source .scratch/issue-source.json --comments 85
 ```
 
-A connector can retain its complete structured issue array instead; the adapter accepts `id`/`number` and `body`/`description`. For a retained search response, `--issues publication` projects only matching identifiers/titles and signals more than ten candidates. Comments/history remain in retained source without entering the excerpt. `--headings` shows up to ten section names; `--section '85:Exact subsection'` displays only that selected section (including nested headings). More than 4000 characters or 60 lines exits unsuccessfully with `REFINE`; choose a smaller subsection instead of retrying a whole-body read. Headings may be indented by up to three spaces. Both inspection and navigation ignore headings in backtick and tilde fences. Missing or repeated headings require refinement. Full retained source remains available for deliberate edits.
+A connector can retain its complete structured issue array instead; the adapter accepts `id`/`number` and `body`/`description`. For a retained search response, `--issues publication` projects only matching identifiers/titles and signals more than ten candidates. Use `--comments 85` to list up to ten comment IDs without bodies. Replace `COMMENT_ID` in `--comment '85:COMMENT_ID'` with one exact ID to read only that comment. Comments and sections share the same output limits. For longer comments inspect a small line range in the retained JSON. `--headings` shows up to ten section names; `--section '85:Exact subsection'` displays only that selected section (including nested headings). More than 4000 characters or 60 lines exits unsuccessfully with `REFINE`; choose a smaller subsection instead of retrying a whole-body read. Headings may be indented by up to three spaces. Both inspection and navigation ignore headings in backtick and tilde fences. For repeated headings use the full path from the top heading, separated by ` > `. Full retained source remains available for deliberate edits.
 
 For repository documents, inspect paths and headings first:
 

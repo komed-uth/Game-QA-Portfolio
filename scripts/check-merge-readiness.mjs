@@ -295,7 +295,7 @@ async function publicationConsequence(root, branch, headSha) {
   for (const file of files.filter(name => /\.ya?ml$/.test(name))) {
     const source = (await readFile(path.join(directory, file), 'utf8'))
       .replace(/^[ \t]*#.*$/gm, ''); // Comments do not end a YAML block.
-    if (!/uses:\s*['"]?actions\/deploy-pages@/.test(source)) continue;
+    if (!/(?:^|[\s{,])(?:uses|'uses'|"uses")[ \t]*:\s*['"]?actions\/deploy-pages@/m.test(source)) continue;
     // Conservative handling of the repository's conventional block trigger.
     // An unrecognized trigger must be inspected, never reported as safe.
     const on = source.match(/^(?:on|['"]on['"]):[ \t]*\r?\n((?:[ \t]+[^\n]*\n|[ \t]*\n)*)/m)?.[1];
@@ -452,5 +452,8 @@ try {
 } catch (error) {
   console.error(`NOT READY: ${error.message}`);
   if (error instanceof NotReady) console.error(`Next: ${error.nextAction}`);
+  else if (process.argv.includes('--observations')) {
+    console.error('Next: collect fresh connector observations for the intended repository and account, verify the JSON format, then rerun readiness.');
+  }
   process.exitCode = 1;
 }

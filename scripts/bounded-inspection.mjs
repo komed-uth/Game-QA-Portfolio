@@ -13,11 +13,36 @@ function inventory(labels, empty, hint) {
   if (refine) console.log('REFINE: ' + hint);
 }
 
+function excerpt(text) {
+  const value = text.replace(/\r\n?|\u2028|\u2029/g, '\n').trim();
+  if (value.length > 4000 || value.split('\n').length > 60) {
+    throw new Error('REFINE: selection exceeds 4000 characters or 60 lines; choose a smaller subsection or inspect a bounded range in retained source.');
+  }
+  console.log(value);
+}
+
+function section(body, heading) {
+  const headings = scanMarkdown(body).headings;
+  let selected = headings.filter(item => item.title === heading);
+  if (!selected.length && heading.includes(' > ')) {
+    const parents = [];
+    selected = headings.filter(item => {
+      while (parents.length && parents.at(-1).depth >= item.depth) parents.pop();
+      parents.push(item);
+      return parents.map(parent => parent.title).join(' > ') === heading;
+    });
+  }
+  if (selected.length !== 1) throw new Error('Section is missing or ambiguous; use Parent > Child to refine.');
+  const [start] = selected;
+  const end = headings.find(item => item.index > start.index && item.depth <= start.depth);
+  return body.slice(start.index, end?.index);
+}
+
 // A local, read-only adapter: retain the original JSON file for later lossless edits.
 const args = process.argv.slice(2);
 try {
-  if (args.length !== 4 || args[0] !== '--source' || !['--tools', '--schema', '--issues', '--headings', '--section'].includes(args[2])) {
-    throw new Error('Usage: node scripts/bounded-inspection.mjs --source <retained.json> <--tools query|--schema exact-name|--issues query|--headings exact-id|--section id:heading>');
+  if (args.length !== 4 || args[0] !== '--source' || !['--tools', '--schema', '--issues', '--headings', '--section', '--comments', '--comment'].includes(args[2])) {
+    throw new Error('Usage: node scripts/bounded-inspection.mjs --source <retained.json> <--tools query|--schema exact-name|--issues query|--headings exact-id|--section id:heading|--comments exact-id|--comment id:comment-id>');
   }
   const source = JSON.parse(await readFile(args[1], 'utf8'));
   if (!Array.isArray(source)) throw new Error('Retained source must be a JSON array.');
@@ -34,25 +59,29 @@ try {
     console.log(JSON.stringify(matches[0], null, 2));
   } else {
     const separator = selection.indexOf(':');
-    const id = mode === '--section' ? selection.slice(0, separator) : selection;
+    const detail = mode === '--section' || mode === '--comment';
+    if (detail && separator < 1) throw new Error('Select an issue and heading or comment as issue-id:selection.');
+    const id = detail ? selection.slice(0, separator) : selection;
+    const key = selection.slice(separator + 1);
     const matches = source.filter(item => String(item.id ?? item.number) === id);
     if (matches.length !== 1) throw new Error('Select one exact issue identifier from the title inventory.');
     const body = String(matches[0].body ?? matches[0].description ?? '').replaceAll('\r\n', '\n');
-    const sections = scanMarkdown(body).headings;
-    if (mode === '--headings') {
-      inventory(sections.map(match => match.title), 'No headings; retained source remains available.',
+    if (mode === '--comments' || mode === '--comment') {
+      const comments = matches[0].comments ?? [];
+      if (mode === '--comments') {
+        inventory(comments.map(item => item.id), 'No comments.', 'select an exact comment ID from retained source.');
+      } else {
+        const selected = comments.filter(item => item.id != null && String(item.id) === key);
+        if (selected.length !== 1 || typeof selected[0].body !== 'string') {
+          throw new Error('Comment is missing or ambiguous; inspect comment IDs and refine.');
+        }
+        excerpt(selected[0].body);
+      }
+    } else if (mode === '--headings') {
+      inventory(scanMarkdown(body).headings.map(match => match.title), 'No headings; retained source remains available.',
         'select a smaller subsection by exact heading in retained source.');
     } else {
-      if (separator < 1) throw new Error('Select a section as exact-id:Exact heading.');
-      const heading = selection.slice(separator + 1);
-      const selected = sections.filter(match => match.title === heading);
-      if (selected.length !== 1) throw new Error('Section is missing or ambiguous; inspect headings and refine.');
-      const start = selected[0].index;
-      const depth = selected[0].depth;
-      const end = sections.find(match => match.index > start && match.depth <= depth)?.index ?? body.length;
-      const excerpt = body.slice(start, end).trim();
-      if (excerpt.length > 4000 || excerpt.split('\n').length > 60) throw new Error('REFINE: selected section exceeds 4000 characters or 60 lines; select a smaller subsection in retained source.');
-      console.log(excerpt);
+      excerpt(section(body, key));
     }
   }
 } catch (error) {

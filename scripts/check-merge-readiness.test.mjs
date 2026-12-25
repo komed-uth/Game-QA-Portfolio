@@ -167,6 +167,7 @@ async function runReadiness(fixture, extraArguments = [], response = {}) {
         validationAttempt: challenge.validationAttempt, runs: observations.workflowRuns.runs,
         capabilities: observations.capabilities, account: { ...observations.account, observedAt },
         ...snapshot, observedAt, ...response };
+      if (response.wrapTimestamp) final.observedAt = [observedAt];
       child.stdin.end(JSON.stringify(final) + '\n');
     });
     child.stderr.on('data', chunk => { stderr += chunk; });
@@ -210,7 +211,7 @@ test('connector final observations must answer the fresh pinned request', async 
   const fixture = await createFixture(t);
   const file = await connectorObservations(fixture);
   for (const response of [
-    { missing: true }, { malformed: true }, { oversize: true }, { nonce: 'wrong-request' }, { repository: 'other/repo' },
+    { wrapTimestamp: true }, { missing: true }, { malformed: true }, { oversize: true }, { nonce: 'wrong-request' }, { repository: 'other/repo' },
     { observedAt: '2000-01-01T00:00:00Z' }, { validationRun: 999 },
     { account: { login: 'other-account', observedAt: new Date().toISOString() } },
     { account: { login: 'portfolio-reviewer', observedAt: '2000-01-01T00:00:00Z' } },
@@ -243,7 +244,9 @@ test('merge preparation states the configured Pages consequence before READY wit
   const fixture = await createFixture(t);
   await mkdir(path.join(fixture.checkout, '.github', 'workflows'), { recursive: true });
   const workflow = path.join(fixture.checkout, '.github', 'workflows', 'deploy-pages.yml');
-  for (const [trigger, message, action = 'actions/deploy-pages@v4'] of [
+  for (const [trigger, message, action = 'actions/deploy-pages@v4', key = 'uses'] of [
+    ['  push:\n    branches: [main]\n', /AUTOMATIC PAGES:/, undefined, "'uses'"],
+    ['  push:\n    branches: [main]\n', /AUTOMATIC PAGES:/, undefined, '"uses"'],
     ['  workflow_dispatch:\n# Automatic publication\n  push:\n    branches: [main]\n', /AUTOMATIC PAGES:/],
     ['  push:\n    branches: [main]\n', /AUTOMATIC PAGES:/, '"actions/deploy-pages@v4"'],
     ['  push:\n    branches: [main]\n', /AUTOMATIC PAGES:/, "'actions/deploy-pages@v4'"],
@@ -251,7 +254,7 @@ test('merge preparation states the configured Pages consequence before READY wit
     ['  push:\n    branches: [unrelated]\n', /PAGES: no automatic push deployment configured for main/],
     ['  workflow_dispatch:\n', /PAGES: no automatic push deployment configured for main/],
   ]) {
-    await writeFile(workflow, `name: Pages\non:\n${trigger}jobs:\n  deploy:\n    steps:\n      - uses: ${action}\n`);
+    await writeFile(workflow, `name: Pages\non:\n${trigger}jobs:\n  deploy:\n    steps:\n      - ${key}: ${action}\n`);
     runGit(['add', '.github/workflows/deploy-pages.yml'], fixture.checkout);
     runGit(['commit', '-m', 'Configure Pages fixture'], fixture.checkout);
     const headSha = runGit(['rev-parse', 'HEAD'], fixture.checkout);
@@ -599,5 +602,27 @@ test('a later update to an older run cannot displace a successful rerun', async 
     const result = await runReadiness(fixture, args);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /attempt 2/);
+  }
+});
+
+test('malformed connector JSON includes a recovery action', async t => {
+  const fixture = await createFixture(t);
+  const file = await connectorObservations(fixture);
+  await writeFile(file, '{');
+  const result = spawnSync(process.execPath, [checker, '--repo', repository, '--remote', 'origin',
+    '--pr', String(pullRequestNumber), '--observations', file, '--expected-login', 'portfolio-reviewer'],
+  { cwd: fixture.checkout, encoding: 'utf8' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /malformed JSON/);
+  assert.match(result.stderr, /Next: .*collect/i);
+});
+
+test('connector timestamps must be ISO strings even when coercion would pass freshness', async t => {
+  const fixture = await createFixture(t);
+  for (const observedAt of [[new Date().toISOString()], new Date().toUTCString()]) {
+    const file = await connectorObservations(fixture, { account: { login: 'portfolio-reviewer', observedAt } });
+    const result = await runReadiness(fixture, ['--observations', file, '--expected-login', 'portfolio-reviewer']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /ISO/);
   }
 });

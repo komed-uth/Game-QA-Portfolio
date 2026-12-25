@@ -3,6 +3,19 @@ import { randomUUID } from 'node:crypto';
 
 const requiredCapabilities = ['pull-requests:read', 'checks:read', 'actions:read', 'artifacts:read'];
 
+function observationTime(value) {
+  if (typeof value !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(value)) {
+    throw new Error('Connector observation requires an ISO-8601 timestamp with a time zone.');
+  }
+  const date = value.slice(0, 10);
+  const day = new Date(date);
+  if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== date) {
+    throw new Error('Invalid ISO-8601 calendar date in connector observation.');
+  }
+  return Date.parse(value);
+}
+
 // This is an observation transport, not authentication: the calling connected-tool
 // session must collect these responses from the intended account. Never synthesize
 // a successful CLI probe from this file or persist it as repository configuration.
@@ -30,7 +43,7 @@ function validateConnectorObservations(data, repository, expectedLogin, { readin
   const observations = readiness ? { account: data.account, initial: data.initial,
     workflowRuns: data.workflowRuns, artifact: data.artifact } : { account: data.account };
   for (const [label, observation] of Object.entries(observations)) {
-    const time = Date.parse(observation?.observedAt);
+    const time = observationTime(observation?.observedAt);
     if (!Number.isFinite(time) || time > now || now - time > 5 * 60_000) {
       throw new Error(`Connector ${label} observation is missing, stale or future-dated; collect fresh connected-tool responses.`);
     }
@@ -76,8 +89,8 @@ export async function requestFinalConnectorObservation({ repository, pullRequest
       response.validationAttempt !== validationAttempt) {
     throw new Error('Final connector observation does not match the requested nonce, validation run and attempt.');
   }
-  const observedAt = Date.parse(response.observedAt);
-  const accountAt = Date.parse(response.account.observedAt);
+  const observedAt = observationTime(response.observedAt);
+  const accountAt = observationTime(response.account.observedAt);
   const requestedAt = Date.parse(request.notBefore);
   if (!Number.isFinite(observedAt) || observedAt < requestedAt || observedAt > Date.now() || accountAt < requestedAt) {
     throw new Error('Final connector metadata and account must be observed after the pinned request.');

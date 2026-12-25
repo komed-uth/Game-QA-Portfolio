@@ -80,3 +80,30 @@ test('oversized inventory entries trigger bounded refinement without altering so
   }
   assert.equal(readFileSync(source, 'utf8'), before);
 });
+
+test('the documented issue 85 path selects only the requested retrospective', t => {
+  const title = '#103 retrospective addition (2026-10-14)';
+  const body = '## Solution\n### ' + title + '\nUnrelated\n## Testing Decisions\n' +
+    'x'.repeat(4500) + '\n### ' + title + '\nCheck workflows\n### Other\nExclude';
+  const source = fixture(t, [{ number: 85, body }]);
+  const selection = '85:Testing Decisions > ' + title;
+  assert.ok(readFileSync('docs/development/inspection.md', 'utf8').includes(selection));
+  assert.equal(inspect(source, '--section', selection).stdout.trim(), '### ' + title + '\nCheck workflows');
+  assert.match(inspect(source, '--section', '85:' + title).stderr, /ambiguous/);
+});
+
+test('comment inventory and exact selection preserve history and enforce the excerpt budget', t => {
+  const comments = [{ id: 'C1', body: 'Exclude' }, { id: 'C2', body: 'Review' },
+    { id: 'C3', body: 'x'.repeat(4001) }, { id: 'C4', body: 'x\n'.repeat(61) }];
+  const source = fixture(t, [{ number: 85, body: 'Private', comments }]);
+  const before = readFileSync(source, 'utf8');
+  assert.equal(inspect(source, '--comments', '85').stdout.trim(), 'C1\nC2\nC3\nC4');
+  assert.equal(inspect(source, '--comment', '85:C2').stdout.trim(), 'Review');
+  for (const id of ['C3', 'C4']) {
+    const result = inspect(source, '--comment', '85:' + id);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /REFINE/);
+  }
+  assert.match(inspect(source, '--comment', '85:C').stderr, /missing/);
+  assert.equal(readFileSync(source, 'utf8'), before);
+});
