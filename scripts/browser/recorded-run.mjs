@@ -1,8 +1,14 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { startCommand } from '../command.mjs';
+import { spawnSync } from 'node:child_process';
 import { appendFileSync, closeSync, openSync, renameSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+export function saveSummary(file, summary) {
+  writeFileSync(file + '.tmp', JSON.stringify(summary, null, 2) + '\n');
+  renameSync(file + '.tmp', file);
+}
 
 // The supervisor owns evidence independently of the browser worker's lifetime.
 export async function runRecordedSuite({ suite, args = [], root = process.cwd(), signal,
@@ -28,8 +34,7 @@ export async function runRecordedSuite({ suite, args = [], root = process.cwd(),
   const save = () => appendFileSync(progress, JSON.stringify(summary) + '\n');
   const finish = () => {
     save();
-    writeFileSync(`${summaryPath}.tmp`, JSON.stringify(summary, null, 2) + '\n');
-    renameSync(`${summaryPath}.tmp`, summaryPath);
+    saveSummary(summaryPath, summary);
   };
   const recordOutput = (chunk, destination) => {
     appendFileSync(log, chunk);
@@ -63,7 +68,7 @@ export async function runRecordedSuite({ suite, args = [], root = process.cwd(),
       finish();
       return { directory, exitCode: 130, summary };
     }
-    child = spawn(process.execPath, [worker instanceof URL ? fileURLToPath(worker) : worker, ...args],
+    child = startCommand(process.execPath, [worker instanceof URL ? fileURLToPath(worker) : worker, ...args],
       { cwd: root, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     child.stdout.on('data', chunk => recordOutput(chunk, stdout));
     child.stderr.on('data', chunk => recordOutput(chunk, stderr));

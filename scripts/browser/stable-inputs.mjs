@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
-const inputs = ['src', 'scripts', 'public', 'dist', 'Performance-Testing-Mobile', 'index.html',
+export const inputs = ['src', 'scripts', 'public', 'dist', 'Performance-Testing-Mobile', 'index.html',
   'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts', '.gitattributes'];
 
-async function snapshot(root) {
+export async function snapshot(root, paths = inputs) {
   const files = new Map();
   async function visit(relative) {
     const absolute = path.join(root, relative);
@@ -25,7 +25,7 @@ async function snapshot(root) {
       }
     }
   }
-  for (const input of inputs) await visit(input);
+  for (const input of paths) await visit(input);
   return files;
 }
 

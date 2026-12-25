@@ -15,8 +15,9 @@ const gameplayLayout = { name: 'gameplay-layout', module: './gameplay-layout.mjs
 const galleryKeyboard = { name: 'gallery-keyboard', module: './gallery-keyboard.mjs' };
 
 const suites = new Map([
+  ['--gameplay-fixtures-only', { label: 'gameplay fixtures', result: 'gameplay fixtures', reports: false, checks: [fixtures] }],
   [undefined, { label: 'complete portfolio suite', result: 'portfolio', reports: true,
-    checks: [skills, aboutMe, placeholders, video, slideshow, photos, gameplay, fixtures, evidence, interactions, reportLayout, overlays, reports] }],
+    checks: [fixtures, skills, aboutMe, placeholders, video, slideshow, photos, gameplay, evidence, interactions, reportLayout, overlays, reports] }],
   ['--skills-only', { label: 'Skills and legacy links', result: 'Skills', reports: false, checks: [skills] }],
   ['--about-me-only', { label: 'About me and contact', result: 'About me', reports: false, checks: [aboutMe] }],
   ['--reports-only', { label: 'reports and overlay fixture', result: 'report', reports: true, checks: [reportLayout, overlays, reports] }],
@@ -34,7 +35,7 @@ const suites = new Map([
 export function selectSuite(args) {
   const suite = suites.get(args[0]);
   if (args.length > 1 || !suite) {
-    throw new Error('Usage: node scripts/check-browser.mjs [--skills-only | --about-me-only | --reports-only | --report-layout-only | --gameplay-only | --gameplay-layout-only | --gallery-keyboard-only | --video-only | --photos-only | --evidence-only | --slideshow-only | --placeholders-only]');
+    throw new Error('Usage: node scripts/check-browser.mjs [--gameplay-fixtures-only | --skills-only | --about-me-only | --reports-only | --report-layout-only | --gameplay-only | --gameplay-layout-only | --gallery-keyboard-only | --video-only | --photos-only | --evidence-only | --slideshow-only | --placeholders-only]');
   }
   return suite;
 }

@@ -1,3 +1,4 @@
+import { command } from '../command.mjs';
 import { startPreview } from './preview-server.mjs';
 import { selectSuite } from './check-suites.mjs';
 import { withStableInputs } from './stable-inputs.mjs';
@@ -26,6 +27,10 @@ try {
 
   await withStableInputs(async (validateInputs, { fingerprint }) => {
     await report({ type: 'inputs', fingerprint });
+    if (process.argv.length === 2) {
+      const gate = command(process.execPath, ['scripts/check-canonical.mjs']);
+      if (gate.status !== 0) throw new Error(gate.output);
+    }
     // Load checks after the input snapshot so edits cannot validate stale imports.
     const { chromium } = await import('playwright');
     let url = process.env.PORTFOLIO_URL;

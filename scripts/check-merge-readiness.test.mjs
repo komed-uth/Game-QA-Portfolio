@@ -103,7 +103,7 @@ async function createFixture(t) {
     summary: {
       status: 'passed',
       suite: 'complete portfolio suite',
-      selectedChecks: ['skills', 'about-me', 'placeholder-showcases', 'video', 'slideshow', 'photos', 'gameplay-previews', 'gameplay-fixtures', 'evidence-modal', 'evidence-interactions', 'report-layout', 'overlay-fixture', 'report-interactions'],
+      selectedChecks: ['gameplay-fixtures', 'skills', 'about-me', 'placeholder-showcases', 'video', 'slideshow', 'photos', 'gameplay-previews', 'evidence-modal', 'evidence-interactions', 'report-layout', 'overlay-fixture', 'report-interactions'],
       trackedChanges: false,
       preview: 'local',
       commit: headSha,

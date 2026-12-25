@@ -33,8 +33,10 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: npm run check:whitespace
+      - name: Check canonical content
+        run: npm run check:canonical
       - name: Build portfolio
-        run: npm run build
+        run: node scripts/record-command.mjs build npm run build
       - name: Check preview startup
         run: npm run check:preview
       - name: Install browser
@@ -51,6 +53,8 @@ jobs:
         with:
           name: browser-validation-evidence
           path: |
+            .scratch/commands/
+            .scratch/content-runs/
             .scratch/browser-runs/
             .scratch/browser-checks/
           if-no-files-found: ignore
