@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { selectSuite } from './browser/check-suites.mjs';
 import { inputFingerprint } from './browser/stable-inputs.mjs';
-import { validateCompleteBrowserSummary } from './complete-browser-summary.mjs';
+import { latestEvidence, validateCompleteBrowserSummary } from './complete-browser-summary.mjs';
 
 export async function checkPagesEligibility(root, expectedCommit) {
   assert.match(expectedCommit ?? '', /^[a-f0-9]{40}$/i, 'An exact publication commit is required');
@@ -28,10 +28,7 @@ export async function checkPagesEligibility(root, expectedCommit) {
     if (summary.suite === selectSuite([]).label) candidates.push(summary);
   }
   assert.ok(candidates.length, 'Complete browser evidence is required');
-  for (const candidate of candidates) assert.ok(Number.isFinite(Date.parse(candidate.startedAt)), 'Evidence start time is required');
-  candidates.sort((left, right) => Date.parse(right.startedAt) - Date.parse(left.startedAt));
-  assert.ok(candidates.length === 1 || Date.parse(candidates[0].startedAt) > Date.parse(candidates[1].startedAt), 'Latest complete evidence must be unambiguous');
-  const summary = candidates[0];
+  const summary = latestEvidence(candidates);
   assert.equal(summary.commit, expectedCommit, 'Evidence must identify the publication commit');
   validateCompleteBrowserSummary(summary);
   assert.equal(await inputFingerprint(root), summary.inputFingerprint, 'Source and dist must still match the validated build');

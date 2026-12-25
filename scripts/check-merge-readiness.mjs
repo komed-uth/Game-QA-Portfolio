@@ -2,7 +2,7 @@ import { command as runCommand } from './command.mjs';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { validateCompleteBrowserSummary } from './complete-browser-summary.mjs';
+import { latestEvidence, validateCompleteBrowserSummary } from './complete-browser-summary.mjs';
 import { readConnectorObservations, requestFinalConnectorObservation } from './connector-observations.mjs';
 
 const workflowFile = 'validate-pull-requests.yml';
@@ -135,7 +135,7 @@ function checkGitHubChecks(root, options, observation) {
   const checks = parseJson(output, 'Pull-request checks');
   if (!Array.isArray(checks)) throw new NotReady('Pull-request checks did not return a list.');
   const validationChecks = checks.filter(check =>
-    check.name === validationJob || check.workflow === workflowName);
+    check?.name === validationJob && check.workflow === workflowName);
   if (!validationChecks.length) throw new NotReady(
     `Required validation is missing: ${workflowName} / ${validationJob}.`,
     'Confirm the required workflow is enabled for this PR, run it on the exact published head, and retry after it completes successfully.',
@@ -171,7 +171,7 @@ function checkGitHubChecks(root, options, observation) {
   }
 }
 
-function readValidationRuns(root, options, headBranch, observation) {
+function readLatestValidationRun(root, options, headBranch, observation) {
   const fields = 'databaseId,status,conclusion,event,headBranch,headSha,workflowName,updatedAt,startedAt';
   const output = observation ? JSON.stringify(observation.runs ?? null) : github(root, [
     'run', 'list', '--repo', options.repo, '--workflow', workflowFile,
@@ -182,12 +182,19 @@ function readValidationRuns(root, options, headBranch, observation) {
     'Validation workflow history did not return a list.',
     'Verify the required workflow can be read from GitHub, then retry after confirming its run on the exact PR head.',
   );
-  const matching = runs.filter(run => run && run.workflowName === workflowName && run.event === 'pull_request' && run.headBranch === headBranch);
-  if (matching.some(run => !Number.isFinite(Date.parse(run.updatedAt ?? run.startedAt)) || !/^[a-f0-9]{40}$/i.test(run.headSha ?? ''))) {
-    throw new NotReady('Validation workflow history contains malformed timestamps or head identity; current evidence cannot be established.');
+  // Both collectors request history scoped to this workflow, event and branch.
+  if (runs.some(run => run?.workflowName !== workflowName || run.event !== 'pull_request' ||
+      run.headBranch !== headBranch || !Number.isSafeInteger(run.databaseId) || run.databaseId <= 0 ||
+      !/^[a-f0-9]{40}$/i.test(run.headSha ?? '') || !run.status ||
+      (run.status === 'completed' && !run.conclusion))) {
+    throw new NotReady('Validation workflow history contains malformed or mismatched runs.');
   }
-  return matching
-    .sort((left, right) => Date.parse(right.updatedAt ?? right.startedAt ?? 0) - Date.parse(left.updatedAt ?? left.startedAt ?? 0));
+  if (!runs.length) return null;
+  try {
+    return latestEvidence(runs, run => run.updatedAt ?? run.startedAt);
+  } catch (error) {
+    throw new NotReady('Validation workflow history: ' + error.message);
+  }
 }
 
 async function readSummaries(directory, depth = 0) {
@@ -231,10 +238,12 @@ async function verifyValidationArtifact(root, options, run, headSha, observation
       `Validation run ${run.databaseId} has no browser evidence for pull request #${options.pr}.`,
       'Rerun the complete validation workflow on this exact PR head and confirm it uploads browser-validation-evidence, then retry.',
     );
-    if (candidates.some(item => !Number.isFinite(Date.parse(item.startedAt)))) throw new NotReady('Validation evidence has no usable start time.');
-    candidates.sort((left, right) => Date.parse(right.startedAt) - Date.parse(left.startedAt));
-    if (candidates.length > 1 && Date.parse(candidates[0].startedAt) === Date.parse(candidates[1].startedAt)) throw new NotReady('Latest validation evidence is ambiguous.');
-    const summary = candidates[0];
+    let summary;
+    try {
+      summary = latestEvidence(candidates);
+    } catch (error) {
+      throw new NotReady('Validation run ' + run.databaseId + ': ' + error.message);
+    }
     if (summary.pullRequestHeadSha !== headSha || summary.commit !== headSha) {
       throw new NotReady(
         `Validation run ${run.databaseId} is for a different head; expected ${headSha}, found ${summary.pullRequestHeadSha ?? summary.commit ?? 'unknown'}.`,
@@ -244,13 +253,13 @@ async function verifyValidationArtifact(root, options, run, headSha, observation
     try {
       validateCompleteBrowserSummary(summary);
     } catch (error) {
-      if (error.message.startsWith('Evidence must select the complete suite')) {
+      if (error.code === 'ERR_BROWSER_SUITE') {
         throw new NotReady(
           `Validation run ${run.databaseId} did not record the complete portfolio suite.`,
           'Run the complete portfolio validation workflow on this exact PR head and retry after its passing artifact is uploaded.',
         );
       }
-      if (error.message.startsWith('Evidence must use the owned production preview')) {
+      if (error.code === 'ERR_BROWSER_PREVIEW') {
         throw new NotReady(
           `Validation run ${run.databaseId} used an external preview instead of the PR checkout.`,
           'Rerun the workflow using its local PR checkout preview, then retry after the exact-head artifact passes.',
@@ -282,8 +291,9 @@ async function publicationConsequence(root, branch, headSha) {
   try { files = await readdir(directory); }
   catch (error) { if (error.code === 'ENOENT') return `PAGES: no automatic push deployment configured for ${branch}.`; throw error; }
   for (const file of files.filter(name => /\.ya?ml$/.test(name))) {
-    const source = await readFile(path.join(directory, file), 'utf8');
-    if (!/uses:\s*actions\/deploy-pages@/.test(source)) continue;
+    const source = (await readFile(path.join(directory, file), 'utf8'))
+      .replace(/^[ \t]*#.*$/gm, ''); // Comments do not end a YAML block.
+    if (!/uses:\s*['"]?actions\/deploy-pages@/.test(source)) continue;
     // Conservative handling of the repository's conventional block trigger.
     // An unrecognized trigger must be inspected, never reported as safe.
     const on = source.match(/^(?:on|['"]on['"]):[ \t]*\r?\n((?:[ \t]+[^\n]*\n|[ \t]*\n)*)/m)?.[1];
@@ -346,12 +356,11 @@ async function runReadiness(options) {
   compareTargetToHead(root, targetRef, initial.baseBranch, fetchedTarget, initial.headSha);
 
   checkGitHubChecks(root, options, observations?.initial);
-  const runs = readValidationRuns(root, options, initial.headBranch, observations?.workflowRuns);
-  if (!runs.length) throw new NotReady(
+  const latestRun = readLatestValidationRun(root, options, initial.headBranch, observations?.workflowRuns);
+  if (!latestRun) throw new NotReady(
     `No ${workflowName} run was found for branch ${initial.headBranch}.`,
     'Confirm the required workflow is enabled for this PR, run it on the exact published head, and retry after its evidence is available.',
   );
-  const latestRun = runs[0];
   if (latestRun.headSha.toLowerCase() !== initial.headSha) {
     throw new NotReady(
       `Validation workflow run ${latestRun.databaseId} is for a different head; expected ${initial.headSha}, found ${latestRun.headSha}.`,

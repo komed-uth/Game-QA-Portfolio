@@ -1,5 +1,25 @@
 import { readFile } from 'node:fs/promises';
 
+function markdownHeadings(body) {
+  const headings = [];
+  let fence;
+  for (const line of body.matchAll(/^.+$/gm)) {
+    const text = line[0];
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text);
+    if (fence) {
+      if (marker && marker[1].startsWith(fence) && !marker[2].trim()) fence = undefined;
+      continue;
+    }
+    if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
+      fence = marker[1];
+      continue;
+    }
+    const heading = /^(#{1,6}) (.+)$/.exec(text);
+    if (heading) headings.push({ index: line.index, depth: heading[1].length, title: heading[2] });
+  }
+  return headings;
+}
+
 // A local, read-only adapter: retain the original JSON file for later lossless edits.
 const args = process.argv.slice(2);
 try {
@@ -26,18 +46,18 @@ try {
     const matches = source.filter(item => String(item.id ?? item.number) === id);
     if (matches.length !== 1) throw new Error('Select one exact issue identifier from the title inventory.');
     const body = String(matches[0].body ?? matches[0].description ?? '').replaceAll('\r\n', '\n');
-    const sections = [...body.matchAll(/^#{1,6} (.+)$/gm)];
+    const sections = markdownHeadings(body);
     if (mode === '--headings') {
-      console.log(sections.slice(0, 10).map(match => match[1]).join('\n') || 'No headings; retained source remains available.');
+      console.log(sections.slice(0, 10).map(match => match.title).join('\n') || 'No headings; retained source remains available.');
       if (sections.length > 10) console.log('REFINE: more than ten headings; select an exact section from retained source.');
     } else {
       if (separator < 1) throw new Error('Select a section as exact-id:Exact heading.');
       const heading = selection.slice(separator + 1);
-      const selected = sections.filter(match => match[1] === heading);
+      const selected = sections.filter(match => match.title === heading);
       if (selected.length !== 1) throw new Error('Section is missing or ambiguous; inspect headings and refine.');
       const start = selected[0].index;
-      const depth = selected[0][0].indexOf(' ');
-      const end = sections.find(match => match.index > start && match[0].indexOf(' ') <= depth)?.index ?? body.length;
+      const depth = selected[0].depth;
+      const end = sections.find(match => match.index > start && match.depth <= depth)?.index ?? body.length;
       const excerpt = body.slice(start, end).trim();
       if (excerpt.length > 4000 || excerpt.split('\n').length > 60) throw new Error('REFINE: selected section exceeds 4000 characters or 60 lines; select a smaller subsection in retained source.');
       console.log(excerpt);

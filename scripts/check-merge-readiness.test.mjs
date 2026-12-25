@@ -211,6 +211,8 @@ test('connector final observations must answer the fresh pinned request', async 
     { account: { login: 'portfolio-reviewer', observedAt: '2000-01-01T00:00:00Z' } },
     { capabilities: [] },
     { checks: [] },
+    { checks: [{ ...fixture.fixture.checks[0], workflow: 'Other' }] },
+    { checks: [{ ...fixture.fixture.checks[0], name: 'Other' }] },
     { checks: [{ name: 'build-and-browser', workflow: 'Validate pull requests', state: 'FAILURE', bucket: 'fail' }] },
     { pullRequest: { ...fixture.fixture.pullRequest, head: { ...fixture.fixture.pullRequest.head, sha: 'f'.repeat(40) } } },
   ]) {
@@ -232,12 +234,15 @@ test('merge preparation states the configured Pages consequence before READY wit
   const fixture = await createFixture(t);
   await mkdir(path.join(fixture.checkout, '.github', 'workflows'), { recursive: true });
   const workflow = path.join(fixture.checkout, '.github', 'workflows', 'deploy-pages.yml');
-  for (const [trigger, message] of [
+  for (const [trigger, message, action = 'actions/deploy-pages@v4'] of [
+    ['  workflow_dispatch:\n# Automatic publication\n  push:\n    branches: [main]\n', /AUTOMATIC PAGES:/],
+    ['  push:\n    branches: [main]\n', /AUTOMATIC PAGES:/, '"actions/deploy-pages@v4"'],
+    ['  push:\n    branches: [main]\n', /AUTOMATIC PAGES:/, "'actions/deploy-pages@v4'"],
     ['  push:\n    branches: [main]\n', /AUTOMATIC PAGES: merging.*main.*can publish/],
     ['  push:\n    branches: [unrelated]\n', /PAGES: no automatic push deployment configured for main/],
     ['  workflow_dispatch:\n', /PAGES: no automatic push deployment configured for main/],
   ]) {
-    await writeFile(workflow, `name: Pages\non:\n${trigger}jobs:\n  deploy:\n    steps:\n      - uses: actions/deploy-pages@v4\n`);
+    await writeFile(workflow, `name: Pages\non:\n${trigger}jobs:\n  deploy:\n    steps:\n      - uses: ${action}\n`);
     runGit(['add', '.github/workflows/deploy-pages.yml'], fixture.checkout);
     runGit(['commit', '-m', 'Configure Pages fixture'], fixture.checkout);
     const headSha = runGit(['rev-parse', 'HEAD'], fixture.checkout);
@@ -282,6 +287,13 @@ test('CLI and connector observations refuse the same unsuccessful validation evi
   const fixture = await createFixture(t);
   const original = structuredClone(fixture.fixture);
   for (const [label, change] of [
+    ['wrong workflow', config => { config.checks[0].workflow = 'Other'; }],
+    ['wrong job', config => { config.checks[0].name = 'Other'; }],
+    ['malformed newer run', config => {
+      config.runs.push({ ...config.runs[0], databaseId: 802, updatedAt: '2026-10-14T00:00:00Z', workflowName: undefined, conclusion: 'failure' });
+    }],
+    ['tied failure last', config => { config.runs.push({ ...config.runs[0], databaseId: 802, conclusion: 'failure' }); }],
+    ['tied failure first', config => { config.runs.unshift({ ...config.runs[0], databaseId: 802, conclusion: 'failure' }); }],
     ['missing checks', config => { config.checks = []; }],
     ['malformed checks', config => { config.checks = null; }],
     ['contradictory checks', config => { config.checks[0].state = 'FAILURE'; }],

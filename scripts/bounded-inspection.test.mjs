@@ -51,3 +51,14 @@ test('issue inspection retains complete source and displays only exact selected 
   assert.notEqual(inspect(source, '--headings', 'P-1').status, 0);
   assert.equal(readFileSync(source, 'utf8'), before);
 });
+
+test('fenced examples neither create headings nor truncate real sections', t => {
+  for (const marker of ['`', '~']) {
+    const section = ['## Start', '  ' + marker.repeat(4) + 'md', '# Example', marker.repeat(3),
+      '## Still code', marker.repeat(5), 'After the example'].join('\n');
+    const source = fixture(t, [{ id: 85, body: section + '\n## End\nUnrelated' }]);
+    assert.equal(inspect(source, '--headings', '85').stdout.trim(), 'Start\nEnd');
+    assert.equal(inspect(source, '--section', '85:Start').stdout.trim(), section);
+    assert.notEqual(inspect(source, '--section', '85:Example').status, 0);
+  }
+});
