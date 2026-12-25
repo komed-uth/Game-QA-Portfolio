@@ -2,6 +2,15 @@
 
 Implementation of NOVE-15 / [GitHub #85](https://github.com/komed-uth/Game-QA-Portfolio/issues/85).
 
+## Integration with #119 on 2026-12-25
+
+The owner authorized implementation and testing in chat using draft PR #137. Local commit `d6691e71fe9d54c6f827a1a706272ca18fd3ae9a` combines the draft at `753bbf7` with main at `0a6e61f`. This supersedes the dependency status in the October record below. Publication, independent review, merge, issue closure and deployment remain pending.
+
+- The shared action runs the independent canonical command before building and retains command, content and browser evidence. Both push and manual workflow fixtures rejected a changed title before build or browser startup. Neither uploaded nor deployed the changed fixture. Both workflows and the composite action parsed as YAML.
+- Windows workstation and dependency checks passed with Node 24.24.0 and the GitHub CLI. The documented PowerShell recipe preserved named arguments and child exit status in a spaced path. A separate disposable repository check reached the shared command helper and mock API for PR 328 on a custom remote. A simulated CLI failure produced NOT READY.
+- Canonical validation, production build, focused gameplay fixtures, isolated content editing, synthetic overlays, 203 preview tests, 354 runner tests and all 13 Chromium groups passed. Five reports lacked screenshots, so real capture overlays remain unverified. Browser touch simulation provides no physical-device evidence.
+- Complete run `run-5YLsdN` recorded a clean checkout. Local Pages eligibility passed with source/build fingerprint `f65ed2c83fded78b6d258363cc5d4df65e225ec69bb860f396ce4bb214087a48`. No remote workflow ran for this integration. A later documentation commit requires fresh CI on its published head.
+
 ## Authorization status as of 2026-10-27
 
 - Source: owner comment on NOVE-15, thread `01a17cb0-cb05-78f8-ad7c-5a72059767a0`: “Release implementation hold for this scope, move this issue to in-progress and continue the process”.
@@ -63,7 +72,7 @@ Two requirements remain dependency blocked: wiring #119's independent canonical 
 
 Controlled nonpublishing workflow fixtures now exercise both automatic and manual publication paths with real eligibility verification against disposable Git/source/build evidence. Failure, cancellation, incomplete/obsolete results and changed builds block mock artifact upload and deployment; a successful unchanged build reaches both mock boundaries without a later rebuild. Diagnostics remain available on failure. These fixtures do not perform deployment or certify the absent canonical gate.
 
-## Outstanding dependency
+## Historical dependency before #119 merged
 
 NOVE-3 / [GitHub #119](https://github.com/komed-uth/Game-QA-Portfolio/issues/119) remains Backlog with its separate implementation hold. Its independently maintained canonical content-expectation command and shared invocation helper are absent from the synchronized baseline. This issue consumes those contracts; it does not create competing implementations or invent an upstream command name. The fast canonical check cannot yet be wired ahead of expensive validation, and the Windows recipe cannot yet certify invocation of the future shared helper.
 

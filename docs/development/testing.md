@@ -50,6 +50,7 @@ For a smaller affected scope after building current source:
 | Command | Direct selector | Scope |
 | --- | --- | --- |
 | `npm run check:video` | `--video-only` | Existing controlled YouTube completion and transition checks. This fixture does not certify live provider availability. |
+| `npm run check:fixtures` or `npm run check:gameplay-fixtures` | `--gameplay-fixtures-only` | Empty, single-item and long gameplay lists through the recorded runner. |
 | `npm run check:gameplay-layout` | `--gameplay-layout-only` | Shared gameplay layout assertions, responsive framing, absent caption/slideshow actions and usable remaining action targets. |
 | `npm run check:gallery-keyboard` | `--gallery-keyboard-only` | Existing showcase resize and keyboard scenario: visible focus, preview traversal, modal focus return and selection continuity. |
 
