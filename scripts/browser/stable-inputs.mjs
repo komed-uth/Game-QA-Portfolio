@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
+import { lstat, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 export const inputs = ['src', 'scripts', 'public', 'dist', 'Performance-Testing-Mobile', 'index.html',
@@ -10,9 +10,14 @@ export async function snapshot(root, paths = inputs) {
   async function visit(relative) {
     const absolute = path.join(root, relative);
     try {
+      const publication = relative === 'dist' || relative.startsWith('dist' + path.sep);
+      if (relative === 'dist' && !(await lstat(absolute)).isDirectory()) {
+        throw new Error('Unsupported publication entry: dist must be a real directory');
+      }
       const entries = await readdir(absolute, { withFileTypes: true });
       for (const entry of entries) {
         if (entry.isDirectory() || entry.isFile()) await visit(path.join(relative, entry.name));
+        else if (publication) throw new Error('Unsupported publication entry: ' + path.join(relative, entry.name));
       }
     } catch (error) {
       if (error.code === 'ENOENT') return;

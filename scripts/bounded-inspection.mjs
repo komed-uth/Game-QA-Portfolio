@@ -1,23 +1,16 @@
 import { readFile } from 'node:fs/promises';
+import { scanMarkdown } from './markdown.mjs';
 
-function markdownHeadings(body) {
-  const headings = [];
-  let fence;
-  for (const line of body.matchAll(/^.+$/gm)) {
-    const text = line[0];
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text);
-    if (fence) {
-      if (marker && marker[1].startsWith(fence) && !marker[2].trim()) fence = undefined;
-      continue;
-    }
-    if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
-      fence = marker[1];
-      continue;
-    }
-    const heading = /^(#{1,6}) (.+)$/.exec(text);
-    if (heading) headings.push({ index: line.index, depth: heading[1].length, title: heading[2] });
-  }
-  return headings;
+function inventory(labels, empty, hint) {
+  let refine = labels.length > 10;
+  const rows = labels.slice(0, 10).map(label => {
+    const line = String(label).replace(/[\r\n\u2028\u2029]+/g, ' ');
+    if (line.length <= 350) return line;
+    refine = true;
+    return line.slice(0, 347) + '...';
+  });
+  console.log(rows.join('\n') || empty);
+  if (refine) console.log('REFINE: ' + hint);
 }
 
 // A local, read-only adapter: retain the original JSON file for later lossless edits.
@@ -33,9 +26,8 @@ try {
     const matches = source.filter(item => mode === '--tools'
       ? String(item.name).toLowerCase().includes(selection.toLowerCase())
       : `${item.id ?? item.number} ${item.title}`.toLowerCase().includes(selection.toLowerCase()));
-    const names = matches.slice(0, 10).map(item => mode === '--tools' ? item.name : `${item.id ?? item.number}: ${item.title}`);
-    console.log(names.join('\n') || 'No matches. Narrow or change the query.');
-    if (matches.length > 10) console.log('REFINE: more than ten matches; narrow the query.');
+    const names = matches.map(item => mode === '--tools' ? item.name : `${item.id ?? item.number}: ${item.title}`);
+    inventory(names, 'No matches. Narrow or change the query.', 'narrow the query or inspect the exact name in retained source.');
   } else if (mode === '--schema') {
     const matches = source.filter(item => item.name === selection);
     if (matches.length !== 1) throw new Error(matches.length ? 'Exact tool selection is ambiguous; refine the inventory.' : 'Exact tool selection is missing; discover names first.');
@@ -46,10 +38,10 @@ try {
     const matches = source.filter(item => String(item.id ?? item.number) === id);
     if (matches.length !== 1) throw new Error('Select one exact issue identifier from the title inventory.');
     const body = String(matches[0].body ?? matches[0].description ?? '').replaceAll('\r\n', '\n');
-    const sections = markdownHeadings(body);
+    const sections = scanMarkdown(body).headings;
     if (mode === '--headings') {
-      console.log(sections.slice(0, 10).map(match => match.title).join('\n') || 'No headings; retained source remains available.');
-      if (sections.length > 10) console.log('REFINE: more than ten headings; select an exact section from retained source.');
+      inventory(sections.map(match => match.title), 'No headings; retained source remains available.',
+        'select a smaller subsection by exact heading in retained source.');
     } else {
       if (separator < 1) throw new Error('Select a section as exact-id:Exact heading.');
       const heading = selection.slice(separator + 1);

@@ -4,8 +4,10 @@ import path from 'node:path';
 import { readConnectorObservations } from './connector-observations.mjs';
 
 let failed = false;
+const gitOverride = Number(process.env.GIT_CONFIG_COUNT) > 0 ||
+  ['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_NOSYSTEM'].some(key => process.env[key] !== undefined);
 console.log(`PASS: Node ${process.version}`);
-console.log(`CONTEXT: ${process.platform}; Node ${process.execPath}; checkout ${process.cwd()}; Git configuration override ${process.env.GIT_CONFIG_COUNT ? 'present' : 'absent'} (session only).`);
+console.log(`CONTEXT: ${process.platform}; Node ${process.execPath}; checkout ${process.cwd()}; Git configuration override ${gitOverride ? 'present' : 'absent'} (session only).`);
 
 function probe(label, command, args, required = true) {
   const result = spawnSync(command, args, { encoding: 'utf8', windowsHide: true, timeout: 15000 });

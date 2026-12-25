@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, symlink, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -119,4 +119,11 @@ test('automatic and manual Pages paths share validation and retain successful-jo
   for (const step of sequence) assert.ok(shared.includes(step), step);
   for (let index = 1; index < sequence.length; index++) assert.ok(shared.indexOf(sequence[index - 1]) < shared.indexOf(sequence[index]));
   assert.match(shared, /Upload browser run evidence\s+if: always\(\)/);
+});
+
+test('rejects linked publication entries even when regular files match', async t => {
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+  const { root, commit } = await fixture(t);
+  await symlink(path.join(root, 'src'), path.join(root, 'dist', 'added'), linkType);
+  await assert.rejects(checkPagesEligibility(root, commit), /Unsupported publication entry/);
 });

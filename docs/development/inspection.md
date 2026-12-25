@@ -13,7 +13,7 @@ node scripts/bounded-inspection.mjs --source .scratch/tools.json --tools github
 node scripts/bounded-inspection.mjs --source .scratch/tools.json --schema exact_tool_name
 ```
 
-Inventory prints at most ten matching names without descriptions or schemas. `REFINE` means more matches exist. Schema lookup requires exactly one complete name, rejects missing/duplicate selections, and prints that tool's complete metadata. The retained file is unchanged. For an in-process tool host, use the same names-first projection before exporting selected metadata:
+Inventory prints at most ten matching names without descriptions or schemas. `REFINE` indicates extra matches or shortened entries. Tool, issue and heading inventories show one line per entry, up to 350 characters each. Use the retained source for exact names. Schema lookup requires exactly one complete name, rejects missing/duplicate selections, and prints that tool's complete metadata. The retained file is unchanged. For an in-process tool host, use the same names-first projection before exporting selected metadata:
 
 ```js
 const matches = ALL_TOOLS.filter(tool => /github/i.test(tool.name));
@@ -45,7 +45,7 @@ node scripts/bounded-inspection.mjs --source .scratch/issue-source.json --headin
 node scripts/bounded-inspection.mjs --source .scratch/issue-source.json --section '85:Testing Decisions'
 ```
 
-A connector can retain its complete structured issue array instead; the adapter accepts `id`/`number` and `body`/`description`. For a retained search response, `--issues publication` projects only matching identifiers/titles and signals more than ten candidates. Comments/history remain in retained source without entering the excerpt. `--headings` shows up to ten section names; `--section '85:Exact subsection'` displays only that selected section (including nested headings). More than 4000 characters or 60 lines exits unsuccessfully with `REFINE`; choose a smaller subsection instead of retrying a whole-body read. Missing or repeated headings require refinement. Full retained source remains available for deliberate edits.
+A connector can retain its complete structured issue array instead; the adapter accepts `id`/`number` and `body`/`description`. For a retained search response, `--issues publication` projects only matching identifiers/titles and signals more than ten candidates. Comments/history remain in retained source without entering the excerpt. `--headings` shows up to ten section names; `--section '85:Exact subsection'` displays only that selected section (including nested headings). More than 4000 characters or 60 lines exits unsuccessfully with `REFINE`; choose a smaller subsection instead of retrying a whole-body read. Headings may be indented by up to three spaces. Both inspection and navigation ignore headings in backtick and tilde fences. Missing or repeated headings require refinement. Full retained source remains available for deliberate edits.
 
 For repository documents, inspect paths and headings first:
 

@@ -1,12 +1,13 @@
 import { readFileSync, existsSync } from 'node:fs';
+import { scanMarkdown } from './markdown.mjs';
 import path from 'node:path';
 
 const files = process.argv.slice(2);
 if (!files.length) files.push('AGENTS.md', ...['validation', 'workstation', 'history', 'testing', 'publishing', 'inspection'].map(name => `docs/development/${name}.md`));
-const markdown = file => readFileSync(file, 'utf8').replace(/^```[^\n]*\n[\s\S]*?^```[^\n]*$/gm, '');
+const markdown = file => scanMarkdown(readFileSync(file, 'utf8'));
 const anchors = content => {
   const used = new Map();
-  return [...content.matchAll(/^#{1,6} (.+)$/gm)].map(([, heading]) => {
+  return content.headings.map(({ title: heading }) => {
     const slug = heading.trim().toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s/g, '-');
     const count = used.get(slug) ?? 0;
     used.set(slug, count + 1);
@@ -16,7 +17,7 @@ const anchors = content => {
 try {
   for (const file of files) {
     const content = markdown(file);
-    for (const [, link] of content.matchAll(/\]\(([^)\s]+)\)/g)) {
+    for (const [, link] of content.prose.matchAll(/\]\(([^)\s]+)\)/g)) {
       if (/^[a-z][a-z0-9+.-]*:/i.test(link)) continue;
       const [relative, anchor] = decodeURIComponent(link).split('#');
       const target = relative ? path.resolve(path.dirname(file), relative) : path.resolve(file);

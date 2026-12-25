@@ -62,3 +62,21 @@ test('fenced examples neither create headings nor truncate real sections', t => 
     assert.notEqual(inspect(source, '--section', '85:Example').status, 0);
   }
 });
+
+test('indented headings delimit siblings and retain nested sections', t => {
+  const source = fixture(t, [{ number: 85, body: '## Start\n   ### Child\nKeep\n  ##\tHistory\nExclude' }]);
+  assert.equal(inspect(source, '--section', '85:Start').stdout.trim(), '## Start\n   ### Child\nKeep');
+  assert.equal(inspect(source, '--section', '85:Child').stdout.trim(), '### Child\nKeep');
+});
+
+test('oversized inventory entries trigger bounded refinement without altering source', t => {
+  const huge = 'x'.repeat(20000);
+  const source = fixture(t, [{ number: 85, title: huge, name: huge, body: '## ' + huge }]);
+  const before = readFileSync(source, 'utf8');
+  for (const args of [['--headings', '85'], ['--tools', 'x'], ['--issues', '85']]) {
+    const result = inspect(source, ...args);
+    assert.ok(result.stdout.length <= 4000);
+    assert.match(result.stdout, /REFINE/);
+  }
+  assert.equal(readFileSync(source, 'utf8'), before);
+});

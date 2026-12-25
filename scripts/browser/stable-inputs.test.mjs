@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm, rename, utimes } from 'node:fs/promises';
+import { mkdtemp, mkdir, symlink, writeFile, rm, rename, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -52,4 +52,14 @@ test('changed inputs invalidate a failed check and retain its original cause', a
 test('unchanged failures preserve the check error', async t => {
   const root = await fixture(t); const original = new Error('real failure');
   await assert.rejects(withStableInputs(async () => { throw original; }, root), error => error === original);
+});
+
+test('rejects linked publication entries even when regular files match', async t => {
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+  const root = await fixture(t);
+  await rename(path.join(root, 'dist'), path.join(root, 'build'));
+  await symlink(path.join(root, 'build'), path.join(root, 'dist'), linkType);
+  let ran = false;
+  await assert.rejects(withStableInputs(async () => { ran = true; }, root), /Unsupported publication entry/);
+  assert.equal(ran, false);
 });

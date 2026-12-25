@@ -91,3 +91,18 @@ test('Windows preflight executes the npm launcher and refuses an unusable shim',
   assert.match(result.stderr, /FAIL: npm executable \(exit 23\)/);
   assert.doesNotMatch(result.stdout, /PASS: npm executable/);
 });
+
+test('Git overrides are reported by presence without disclosing values', () => {
+  const base = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(PATH$|GIT_CONFIG)/i.test(key)));
+  for (const [settings, expected] of [
+    [{ GIT_CONFIG_GLOBAL: 'private-config-path' }, 'present'],
+    [{ GIT_CONFIG_COUNT: '0' }, 'absent'],
+    [{ GIT_CONFIG_COUNT: '1' }, 'present'],
+  ]) {
+    const result = spawnSync(process.execPath, ['scripts/check-workstation.mjs'], {
+      env: { ...base, PATH: '', ...settings }, encoding: 'utf8', windowsHide: true,
+    });
+    assert.ok(result.stdout.includes('Git configuration override ' + expected));
+    assert.doesNotMatch(result.stdout + result.stderr, /private-config-path/);
+  }
+});
