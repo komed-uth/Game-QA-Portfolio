@@ -1,3 +1,4 @@
+import { names } from '../approved-content.mjs';
 import assert from 'node:assert/strict';
 
 export async function checkCoverageRemoval(page) {
@@ -74,7 +75,7 @@ async function checkHomepage(page) {
   assert.equal(await main.getByRole('link', { name: /Explore the QA approach/ }).count(), 0);
   await checkRegulusTransition(page);
   assert.deepEqual(await main.locator('.project-title').allTextContents(),
-    ['Regulus the Advent', 'Father, Son & Holy Guns', 'Vecchio Furioso', 'Invictus: Lost Soul', 'The Collectors', 'MeowMoney'], 'Project showcase order remains intact');
+    names, 'Project showcase order remains intact');
   assert.deepEqual(await main.locator('.store-links a').evaluateAll(links => links.map(link => link.href)), [
     'https://apps.apple.com/th/app/regulus-the-advent/id6739992769',
     'https://play.google.com/store/apps/details?id=com.jj.regulus.android&hl=en',

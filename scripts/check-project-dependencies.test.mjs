@@ -153,6 +153,7 @@ test('direct focused browser runs reject parent Playwright before external-previ
     'scripts/check-browser.mjs',
     'scripts/project-dependencies.mjs',
     'scripts/browser/check-suites.mjs',
+    'scripts/command.mjs',
     'scripts/browser/recorded-run.mjs',
     'scripts/browser/run-suite.mjs',
     'scripts/browser/preview-server.mjs',

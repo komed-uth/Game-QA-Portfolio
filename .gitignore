@@ -11,3 +11,8 @@ dist/
 .scratch/issue77-visuals/
 .scratch/issue88-visuals/
 .scratch/about-me/
+.scratch/tools/
+.scratch/content-runs/
+.scratch/fixture-*/
+.scratch/commands/
+.scratch/issue96-visuals/
