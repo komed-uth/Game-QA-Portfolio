@@ -114,13 +114,13 @@ function validatePullRequest(pr, expectedNumber, repository) {
   if (!pr.head?.repo?.full_name) throw new NotReady(`Pull request #${expectedNumber} has no published head repository.`);
   if (!/^[a-f0-9]{40}$/i.test(pr.head?.sha ?? '')) throw new NotReady(`Pull request #${expectedNumber} did not provide an exact 40-character head SHA.`);
   if (!pr.head?.ref || !pr.base?.ref) throw new NotReady(`Pull request #${expectedNumber} is missing its head or target branch name.`);
-  return { headSha: pr.head.sha.toLowerCase(), headBranch: pr.head.ref, baseBranch: pr.base.ref };
+  return { headRepository: pr.head.repo.full_name, headSha: pr.head.sha.toLowerCase(), headBranch: pr.head.ref, baseBranch: pr.base.ref };
 }
 
 function readPullRequest(root, options, observation) {
   const pr = observation ? observation.pullRequest : parseJson(github(root, ['api', `repos/${options.repo}/pulls/${options.pr}`]), 'Pull-request metadata');
   if (!pr || typeof pr !== 'object') throw new NotReady('Pull-request metadata is missing or malformed.');
-  return { pr, ...validatePullRequest(pr, options.pr, options.repo) };
+  return validatePullRequest(pr, options.pr, options.repo);
 }
 
 function checkGitHubChecks(root, options, observation) {
@@ -142,9 +142,7 @@ function checkGitHubChecks(root, options, observation) {
   );
 
   for (const check of validationChecks) {
-    const stateName = String(check.state ?? '').toUpperCase();
-    if ((check.bucket === 'pass' || stateName === 'SUCCESS') &&
-        (!check.bucket || check.bucket === 'pass') && (!stateName || stateName === 'SUCCESS')) continue;
+    if (check.bucket === 'pass' && check.state === 'SUCCESS') continue;
     const state = String(check.bucket || check.state || 'unavailable').toLowerCase();
     if (state === 'pending' || state === 'in_progress' || state === 'queued') {
       throw new NotReady(
@@ -172,7 +170,7 @@ function checkGitHubChecks(root, options, observation) {
 }
 
 function readLatestValidationRun(root, options, headBranch, observation) {
-  const fields = 'databaseId,status,conclusion,event,headBranch,headSha,workflowName,updatedAt,startedAt';
+  const fields = 'databaseId,number,attempt,status,conclusion,event,headBranch,headSha,workflowName,updatedAt';
   const output = observation ? JSON.stringify(observation.runs ?? null) : github(root, [
     'run', 'list', '--repo', options.repo, '--workflow', workflowFile,
     '--branch', headBranch, '--event', 'pull_request', '--limit', '100', '--json', fields,
@@ -184,17 +182,18 @@ function readLatestValidationRun(root, options, headBranch, observation) {
   );
   // Both collectors request history scoped to this workflow, event and branch.
   if (runs.some(run => run?.workflowName !== workflowName || run.event !== 'pull_request' ||
-      run.headBranch !== headBranch || !Number.isSafeInteger(run.databaseId) || run.databaseId <= 0 ||
+      run.headBranch !== headBranch || ![run.databaseId, run.number, run.attempt].every(value => Number.isSafeInteger(value) && value > 0) ||
+      typeof run.updatedAt !== 'string' || !Number.isFinite(Date.parse(run.updatedAt)) ||
       !/^[a-f0-9]{40}$/i.test(run.headSha ?? '') || !run.status ||
       (run.status === 'completed' && !run.conclusion))) {
     throw new NotReady('Validation workflow history contains malformed or mismatched runs.');
   }
-  if (!runs.length) return null;
-  try {
-    return latestEvidence(runs, run => run.updatedAt ?? run.startedAt);
-  } catch (error) {
-    throw new NotReady('Validation workflow history: ' + error.message);
+  // Workflow numbers reflect creation order even when an older run finishes last.
+  if (new Set(runs.map(run => run.number)).size !== runs.length ||
+      new Set(runs.map(run => run.databaseId)).size !== runs.length) {
+    throw new NotReady('Validation workflow history contains duplicate run identities.');
   }
+  return runs.sort((a, b) => b.number - a.number)[0];
 }
 
 async function readSummaries(directory, depth = 0) {
@@ -243,6 +242,9 @@ async function verifyValidationArtifact(root, options, run, headSha, observation
       summary = latestEvidence(candidates);
     } catch (error) {
       throw new NotReady('Validation run ' + run.databaseId + ': ' + error.message);
+    }
+    if (summary.workflowRunId !== run.databaseId || summary.workflowRunAttempt !== run.attempt) {
+      throw new NotReady('Browser evidence does not match the current workflow run and attempt.');
     }
     if (summary.pullRequestHeadSha !== headSha || summary.commit !== headSha) {
       throw new NotReady(
@@ -397,14 +399,21 @@ async function runReadiness(options) {
 
   const finalObservation = observations ? await requestFinalConnectorObservation({
     repository: options.repo, pullRequest: options.pr, headSha: initial.headSha,
-    validationRun: latestRun.databaseId, expectedLogin: options['expected-login'],
+    validationRun: latestRun.databaseId, validationAttempt: latestRun.attempt, expectedLogin: options['expected-login'],
   }) : null;
   const finalPullRequest = readPullRequest(root, options, finalObservation);
   if (finalPullRequest.headSha !== initial.headSha || finalPullRequest.baseBranch !== initial.baseBranch ||
-      finalPullRequest.headBranch !== initial.headBranch || finalPullRequest.pr.head.repo.full_name !== initial.pr.head.repo.full_name) {
+      finalPullRequest.headBranch !== initial.headBranch || finalPullRequest.headRepository !== initial.headRepository) {
     throw new NotReady('The pull request head or target changed during this readiness check. Fetch, inspect, validate the current head, and retry.');
   }
   checkGitHubChecks(root, options, finalObservation);
+  const finalRun = readLatestValidationRun(root, options, initial.headBranch, finalObservation);
+  if (finalRun?.databaseId !== latestRun.databaseId || finalRun.number !== latestRun.number ||
+      finalRun.attempt !== latestRun.attempt || finalRun.headSha !== latestRun.headSha ||
+      finalRun.status !== 'completed' || finalRun.conclusion !== 'success') {
+    throw new NotReady('The latest validation run, attempt or result changed during verification.',
+      'Wait for the current attempt to finish and rerun readiness with fresh evidence.');
+  }
 
   git(root, ['fetch', '--no-write-fetch-head', '--no-tags', options.remote, fetchRefspec], 120000);
   const finalTarget = git(root, ['rev-parse', targetRef]).toLowerCase();
@@ -424,7 +433,7 @@ async function runReadiness(options) {
     targetBranch: initial.baseBranch,
     targetSha: finalTarget,
     headSha: initial.headSha,
-    validationRun: latestRun.databaseId,
+    validationRun: latestRun.databaseId, validationAttempt: latestRun.attempt,
     inputFingerprint,
     access: observations ? `connector observations; account ${observations.account.login}` : 'GitHub CLI',
     publication: await publicationConsequence(root, initial.baseBranch, initial.headSha),
@@ -438,7 +447,7 @@ try {
   console.log(`Access: ${result.access}`);
   console.log(`Target: ${result.remote}/${result.targetBranch} at ${result.targetSha}`);
   console.log(`PR head: ${result.headSha}`);
-  console.log(`Validation: run ${result.validationRun} passed on this PR and exact head; input fingerprint ${result.inputFingerprint}`);
+  console.log(`Validation: run ${result.validationRun} passed on this PR and exact head; attempt ${result.validationAttempt}; input fingerprint ${result.inputFingerprint}`);
   console.log('No merge or integration was performed.');
 } catch (error) {
   console.error(`NOT READY: ${error.message}`);

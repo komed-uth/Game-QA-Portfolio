@@ -31,7 +31,7 @@ if (args[0] === 'run' && args[1] === 'view' && args.includes('--log-failed')) {
   process.stdout.write(config.logs || 'fixture failure excerpt: browser assertion failed');
   process.exit(0);
 }
-if (args[0] === 'run' && args[1] === 'list') { process.stdout.write(JSON.stringify(config.runs.map(run => ({ ...run, databaseId: run.id, headSha: run.head_sha, headBranch: run.head_branch, workflowName: 'Validate pull requests' })))); process.exit(0); }
+if (args[0] === 'run' && args[1] === 'list') { process.stdout.write(JSON.stringify(config.runs.map(run => ({ ...run, databaseId: run.id, number: 17, attempt: run.run_attempt, headSha: run.head_sha, headBranch: run.head_branch, workflowName: 'Validate pull requests' })))); process.exit(0); }
 if (args[0] === 'pr' && args[1] === 'checks') { process.stdout.write(JSON.stringify([{ name: 'build-and-browser', workflow: 'Validate pull requests', state: 'SUCCESS', bucket: 'pass' }])); process.exit(0); }
 if (args[0] === 'run' && args[1] === 'download') {
   const directory = args[args.indexOf('--dir') + 1];
@@ -219,7 +219,7 @@ async function readyFixture(t, overrides = {}) {
   config.summary = { status: 'passed', suite: suite.label, selectedChecks: suite.checks.map(check => check.name),
     checks: suite.checks.map(check => ({ name: check.name, status: 'passed' })),
     startedAt: '2026-10-20T00:00:00Z', endedAt: '2026-10-20T00:01:00Z', exitCode: 0,
-    trackedChanges: false, preview: 'local', commit: head, pullRequestNumber: 123, pullRequestHeadSha: head, inputFingerprint: 'c'.repeat(64) };
+    trackedChanges: false, preview: 'local', commit: head, pullRequestNumber: 123, pullRequestHeadSha: head, workflowRunId: 801, workflowRunAttempt: 1, inputFingerprint: 'c'.repeat(64) };
   Object.assign(config, typeof overrides === 'function' ? overrides(head) : overrides);
   await writeFile(fixture.config, JSON.stringify(config));
   return fixture;

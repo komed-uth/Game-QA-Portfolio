@@ -31,6 +31,9 @@ else if (args[0] === 'run' && args[1] === 'download') {
     process.stderr.write('fixture artifact unavailable');
     process.exit(1);
   }
+  if (config.finalRuns) {
+    await writeFile(process.env.PORTFOLIO_GH_FIXTURE_PATH, JSON.stringify({ ...config, runs: config.finalRuns }));
+  }
   const directory = args[args.indexOf('--dir') + 1];
   const summaryDirectory = path.join(directory, 'browser-validation-evidence', '.scratch', 'browser-runs', 'run-1');
   await mkdir(summaryDirectory, { recursive: true });
@@ -91,7 +94,7 @@ async function createFixture(t) {
     },
     checks: [{ name: 'build-and-browser', workflow: 'Validate pull requests', state: 'SUCCESS', bucket: 'pass' }],
     runs: [{
-      databaseId: 801,
+      databaseId: 801, number: 17, attempt: 1,
       status: 'completed',
       conclusion: 'success',
       event: 'pull_request',
@@ -111,7 +114,7 @@ async function createFixture(t) {
       preview: 'local',
       commit: headSha,
       pullRequestNumber,
-      pullRequestHeadSha: headSha,
+      pullRequestHeadSha: headSha, workflowRunId: 801, workflowRunAttempt: 1,
       inputFingerprint: 'a'.repeat(64),
     },
   };
@@ -153,13 +156,15 @@ async function runReadiness(fixture, extraArguments = [], response = {}) {
       if (!line || answered) return;
       answered = true;
       const challenge = JSON.parse(line.slice('CONNECTOR OBSERVATION REQUIRED: '.length));
-      const observedAt = new Date().toISOString();
+      // Use the verifier's clock at the allowed boundary to avoid cross-process clock skew.
+      const observedAt = challenge.notBefore;
       const snapshot = observations.final ?? observations.initial;
       if (response.silent) return;
       if (response.missing) { child.stdin.end(); return; }
       if (response.malformed) { child.stdin.end('{malformed\n'); return; }
       if (response.oversize) { child.stdin.end('x'.repeat(256 * 1024 + 1) + '\n'); return; }
       const final = { version: 1, repository, nonce: challenge.nonce, validationRun: challenge.validationRun,
+        validationAttempt: challenge.validationAttempt, runs: observations.workflowRuns.runs,
         capabilities: observations.capabilities, account: { ...observations.account, observedAt },
         ...snapshot, observedAt, ...response };
       child.stdin.end(JSON.stringify(final) + '\n');
@@ -210,6 +215,10 @@ test('connector final observations must answer the fresh pinned request', async 
     { account: { login: 'other-account', observedAt: new Date().toISOString() } },
     { account: { login: 'portfolio-reviewer', observedAt: '2000-01-01T00:00:00Z' } },
     { capabilities: [] },
+    { validationAttempt: 2 }, { runs: undefined },
+    { checks: [{ ...fixture.fixture.checks[0], state: undefined }] },
+    { checks: [{ ...fixture.fixture.checks[0], bucket: undefined }] },
+    { pullRequest: { ...fixture.fixture.pullRequest, head: { ...fixture.fixture.pullRequest.head, repo: { full_name: 'other/repo' } } } },
     { checks: [] },
     { checks: [{ ...fixture.fixture.checks[0], workflow: 'Other' }] },
     { checks: [{ ...fixture.fixture.checks[0], name: 'Other' }] },
@@ -287,6 +296,15 @@ test('CLI and connector observations refuse the same unsuccessful validation evi
   const fixture = await createFixture(t);
   const original = structuredClone(fixture.fixture);
   for (const [label, change] of [
+    ['missing state', config => { delete config.checks[0].state; }],
+    ['missing bucket', config => { delete config.checks[0].bucket; }],
+    ['missing run number', config => { delete config.runs[0].number; }],
+    ['missing attempt', config => { delete config.runs[0].attempt; }],
+    ['stale artifact attempt', config => { config.runs[0].attempt = 2; }],
+    ['wrong artifact run', config => { config.summary.workflowRunId = 802; }],
+    ['older success updated last', config => {
+      config.runs.push({ ...config.runs[0], databaseId: 802, number: 18, updatedAt: '2026-10-12T23:00:00Z', conclusion: 'failure' });
+    }],
     ['wrong workflow', config => { config.checks[0].workflow = 'Other'; }],
     ['wrong job', config => { config.checks[0].name = 'Other'; }],
     ['malformed newer run', config => {
@@ -551,4 +569,35 @@ test('dirty worktrees are rejected without changing their contents', async t => 
   assert.equal(connector.status, 1);
   assert.match(connector.stderr, /working-tree changes/);
   assert.equal(await readFile(path.join(fixture.checkout, 'README.md'), 'utf8'), contents);
+});
+
+test('CLI and connector recheck the latest successful attempt after artifact inspection', async t => {
+  const fixture = await createFixture(t);
+  const config = fixture.fixture;
+  const file = await connectorObservations(fixture);
+  const before = localState(fixture.checkout);
+  for (const change of [{ attempt: 2 }, { databaseId: 802, number: 18 }, { conclusion: 'failure' }, { status: 'in_progress' }]) {
+    const runs = [{ ...config.runs[0], ...change }];
+    await writeFixtureConfig(fixture, { ...config, finalRuns: runs });
+    for (const args of [[], ['--observations', file, '--expected-login', 'portfolio-reviewer']]) {
+      const result = await runReadiness(fixture, args, { runs });
+      assert.equal(result.status, 1, result.stdout);
+      assert.match(result.stderr, /latest validation run, attempt or result changed/);
+    }
+  }
+  assert.deepEqual(localState(fixture.checkout), before);
+});
+
+test('a later update to an older run cannot displace a successful rerun', async t => {
+  const fixture = await createFixture(t);
+  const config = fixture.fixture;
+  config.runs[0].attempt = config.summary.workflowRunAttempt = 2;
+  config.runs.unshift({ ...config.runs[0], databaseId: 800, number: 16, updatedAt: '2026-10-14T00:00:00Z', conclusion: 'failure' });
+  await writeFixtureConfig(fixture, config);
+  const file = await connectorObservations(fixture);
+  for (const args of [[], ['--observations', file, '--expected-login', 'portfolio-reviewer']]) {
+    const result = await runReadiness(fixture, args);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /attempt 2/);
+  }
 });

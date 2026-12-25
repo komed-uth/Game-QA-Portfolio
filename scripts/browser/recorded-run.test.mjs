@@ -89,12 +89,20 @@ test('successful subprocess runs preserve output, commit, input identity and all
   const commit = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: options.root, encoding: 'utf8' }).stdout.trim();
   const previousPrNumber = process.env.PORTFOLIO_PR_NUMBER;
   const previousPrHead = process.env.PORTFOLIO_PR_HEAD_SHA;
+  const previousRun = process.env.GITHUB_RUN_ID;
+  const previousAttempt = process.env.GITHUB_RUN_ATTEMPT;
+  process.env.GITHUB_RUN_ID = '801';
+  process.env.GITHUB_RUN_ATTEMPT = '2';
   process.env.PORTFOLIO_PR_NUMBER = '84';
   process.env.PORTFOLIO_PR_HEAD_SHA = commit;
   let result;
   try {
     result = await runRecordedSuite({ ...options, suite, stdout: sink(), stderr: sink() });
   } finally {
+    if (previousRun === undefined) delete process.env.GITHUB_RUN_ID;
+    else process.env.GITHUB_RUN_ID = previousRun;
+    if (previousAttempt === undefined) delete process.env.GITHUB_RUN_ATTEMPT;
+    else process.env.GITHUB_RUN_ATTEMPT = previousAttempt;
     if (previousPrNumber === undefined) delete process.env.PORTFOLIO_PR_NUMBER;
     else process.env.PORTFOLIO_PR_NUMBER = previousPrNumber;
     if (previousPrHead === undefined) delete process.env.PORTFOLIO_PR_HEAD_SHA;
@@ -104,6 +112,8 @@ test('successful subprocess runs preserve output, commit, input identity and all
   const summary = await readSummary(result.directory);
   assert.equal(summary.status, 'passed');
   assert.equal(summary.commit, commit);
+  assert.equal(summary.workflowRunId, 801);
+  assert.equal(summary.workflowRunAttempt, 2);
   assert.equal(summary.pullRequestNumber, 84);
   assert.equal(summary.pullRequestHeadSha, commit);
   assert.equal(summary.trackedChanges, false);

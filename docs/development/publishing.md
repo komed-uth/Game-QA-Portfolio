@@ -96,9 +96,9 @@ The version 1 JSON contract is:
 }
 ```
 
-This initial shape is illustrative and intentionally incomplete: empty objects/arrays are unsuccessful evidence. Supply raw REST PR metadata, normalized check rows (`name`, `state`, `workflow`, `bucket`), normalized workflow runs, and the actual downloaded runner summary. Initial observations must be no more than five minutes old and nonfuture. Repository, PR, intended account and exact head must agree. Preflight needs only `version`, `repository`, `account` and `capabilities`; it does not need PR evidence or the final-observation exchange below.
+This initial shape is illustrative and intentionally incomplete: empty objects/arrays are unsuccessful evidence. Supply raw REST PR metadata, normalized check rows (`name`, `state`, `workflow`, `bucket`), workflow runs scoped to the PR branch, pull_request event and validation workflow (databaseId, number, attempt, headSha, headBranch, workflowName, event, status, conclusion, updatedAt), and the actual downloaded runner summary. The highest workflow number identifies the newest run regardless of update time. Its ID and attempt must match workflowRunId and workflowRunAttempt in the browser summary. Initial observations must be no more than five minutes old and nonfuture. Repository, PR, intended account and exact head must agree. Preflight needs only `version`, `repository`, `account` and `capabilities`; it does not need PR evidence or the final-observation exchange below.
 
-Readiness requires a fresh final connected observation after inspecting the artifact. Keep the command in a foreground process whose stdin remains available. At that boundary it prints one line beginning `CONNECTOR OBSERVATION REQUIRED: ` followed by `{nonce,notBefore,repository,pullRequest,headSha,validationRun}`. After receiving that request, collect the authenticated account, read capabilities, raw REST PR metadata and normalized checks through the actual connected tools. Send exactly one JSON line to that same process's stdin:
+Readiness requires a fresh final connected observation after inspecting the artifact. Keep the command in a foreground process whose stdin remains available. At that boundary it prints one line beginning `CONNECTOR OBSERVATION REQUIRED: ` followed by `{nonce,notBefore,repository,pullRequest,headSha,validationRun,validationAttempt}`. After receiving that request, collect the authenticated account, read capabilities, raw REST PR metadata, normalized checks and a fresh list of scoped workflow runs through the actual connected tools. Send exactly one JSON line to that same process's stdin:
 
 ```json
 {
@@ -106,15 +106,17 @@ Readiness requires a fresh final connected observation after inspecting the arti
   "repository": "owner/repository",
   "nonce": "nonce from the running command",
   "validationRun": 1,
+  "validationAttempt": 1,
   "observedAt": "ISO-8601 timestamp after notBefore",
   "account": { "login": "intended-account", "observedAt": "ISO-8601 timestamp after notBefore" },
   "capabilities": ["pull-requests:read", "checks:read", "actions:read", "artifacts:read"],
   "pullRequest": {},
-  "checks": []
+  "checks": [],
+  "runs": []
 }
 ```
 
-Replace every illustrative value with actual observations and the requested nonce/run identity. Both observation timestamps must be at least `notBefore` and nonfuture, and the account must match `--expected-login`. Repository, PR, head and validation run remain pinned. A precollected `final` field in the initial file cannot satisfy this exchange. The response is limited to 256 KiB and 60 seconds; EOF, timeout, malformed or stale observations, wrong identity, and failed/cancelled/running/mismatched checks are unsuccessful. After accepting fresh final metadata, the same verifier performs its second fresh target fetch and clean local-head checks. Artifact commit/PR/full-suite/local-preview/clean-state/fingerprint protections remain required.
+Replace every illustrative value with actual observations and the requested nonce/run identity. Both observation timestamps must be at least `notBefore` and nonfuture, and the account must match `--expected-login`. Repository, PR, head, validation run and attempt remain pinned. Both paths recheck the latest run and its terminal success after artifact verification. A precollected `final` field in the initial file cannot satisfy this exchange. The response is limited to 256 KiB and 60 seconds; EOF, timeout, malformed or stale observations, wrong identity, and failed/cancelled/running/mismatched checks are unsuccessful. After accepting fresh final metadata, the same verifier performs its second fresh target fetch and clean local-head checks. Artifact commit/PR/full-suite/local-preview/clean-state/fingerprint protections remain required.
 
 The tool orchestration must retain the foreground process and deliver its stdin response in this turn; do not background it or expect a completion wakeup. Synthetic tests exercise a controlled collector; they do not establish real connector access. The direct PowerShell CLI recipe remains unchanged. No merge, credential change or deployment is performed.
 

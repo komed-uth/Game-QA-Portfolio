@@ -40,8 +40,8 @@ function validateConnectorObservations(data, repository, expectedLogin, { readin
 
 // Foreground orchestration only: the caller collects actual connected-tool
 // responses after this request and writes one JSON line. No polling or watcher.
-export async function requestFinalConnectorObservation({ repository, pullRequest, headSha, validationRun, expectedLogin }) {
-  const request = { nonce: randomUUID(), notBefore: new Date().toISOString(), repository, pullRequest, headSha, validationRun };
+export async function requestFinalConnectorObservation({ repository, pullRequest, headSha, validationRun, validationAttempt, expectedLogin }) {
+  const request = { nonce: randomUUID(), notBefore: new Date().toISOString(), repository, pullRequest, headSha, validationRun, validationAttempt };
   const response = await new Promise((resolve, reject) => {
     let buffer = '';
     const finish = (error, value) => {
@@ -72,8 +72,9 @@ export async function requestFinalConnectorObservation({ repository, pullRequest
     console.log(`CONNECTOR OBSERVATION REQUIRED: ${JSON.stringify(request)}`);
   });
   validateConnectorObservations(response, repository, expectedLogin);
-  if (response.nonce !== request.nonce || response.validationRun !== validationRun) {
-    throw new Error('Final connector observation does not match the requested nonce and validation run.');
+  if (response.nonce !== request.nonce || response.validationRun !== validationRun ||
+      response.validationAttempt !== validationAttempt) {
+    throw new Error('Final connector observation does not match the requested nonce, validation run and attempt.');
   }
   const observedAt = Date.parse(response.observedAt);
   const accountAt = Date.parse(response.account.observedAt);

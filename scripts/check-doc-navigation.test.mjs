@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 
 const run = (...files) => spawnSync(process.execPath, ['scripts/check-doc-navigation.mjs', ...files], { encoding: 'utf8' });
 test('task navigation resolves compatibility anchors and representative task routes', () => {
+  assert.ok(readFileSync('docs/development/testing.md', 'utf8').includes('(publishing.md#implementation-review-and-publishing-order)'));
   const result = run();
   assert.equal(result.status, 0, result.stdout + result.stderr);
 });
