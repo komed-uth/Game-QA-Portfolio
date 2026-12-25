@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { mkdtemp, writeFile, rm, readdir, readFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, writeFile, rm, readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,11 +27,17 @@ test('preflight reports a verified CLI account without credentials and leaves me
   t.after(() => rm(directory, { recursive: true, force: true }));
   const init = spawnSync('git', ['init', directory], { encoding: 'utf8', windowsHide: true });
   assert.equal(init.status, 0, init.stderr);
+  // The account scenarios need a working --version probe even on CI hosts without rg.
+  const bin = await mkdtemp(path.join(os.tmpdir(), 'preflight-bin-'));
+  t.after(() => rm(bin, { recursive: true, force: true }));
+  await copyFile(process.execPath, path.join(bin, process.platform === 'win32' ? 'rg.exe' : 'rg'));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'));
+  env.PATH = bin + path.delimiter + process.env.PATH;
   const cli = path.join(directory, 'account.mjs');
   await writeFile(cli, "if (JSON.stringify(process.argv.slice(2)) !== JSON.stringify(['api','user','--jq','.login'])) process.exit(9); console.log('test-account');");
   const result = spawnSync(process.execPath, [fileURLToPath(new URL('./check-workstation.mjs', import.meta.url))], {
     cwd: directory, encoding: 'utf8', windowsHide: true,
-    env: { ...process.env, PORTFOLIO_GH_CLI: process.execPath, PORTFOLIO_GH_CLI_ARGS_JSON: JSON.stringify([cli]) },
+    env: { ...env, PORTFOLIO_GH_CLI: process.execPath, PORTFOLIO_GH_CLI_ARGS_JSON: JSON.stringify([cli]) },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /ACCOUNT: test-account/);
@@ -49,7 +55,7 @@ test('preflight reports a verified CLI account without credentials and leaves me
   const connector = spawnSync(process.execPath, [fileURLToPath(new URL('./check-workstation.mjs', import.meta.url)),
     '--repo', 'test/portfolio', '--observations', observations, '--expected-login', 'connector-account'], {
     cwd: directory, encoding: 'utf8', windowsHide: true,
-    env: { ...process.env, PORTFOLIO_GH_CLI: 'unavailable-github-cli' },
+    env: { ...env, PORTFOLIO_GH_CLI: 'unavailable-github-cli' },
   });
   assert.equal(connector.status, 0, connector.stderr);
   assert.match(connector.stderr, /FAIL: GitHub CLI authenticated account/);
