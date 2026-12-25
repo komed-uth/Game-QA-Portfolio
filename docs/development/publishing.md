@@ -76,7 +76,7 @@ if ($readinessExit -ne 0) { exit $readinessExit }
 
 For literal self-assignment through GitHub CLI, quote the value: `gh issue edit <number> --repo komed-uth/Game-QA-Portfolio --add-assignee '@me'`. Check `$LASTEXITCODE` before dependent work. Assignment requires the task's authorization and the verified account; this example does not change credentials.
 
-The shell-boundary regression executes this exact fenced recipe in real Windows PowerShell with independently selected named values, a spaced checkout and controlled child exit results: `node --test scripts/windows-readiness-recipe.test.mjs`. Its argument-echo fixture intercepts before any GitHub action. It certifies forwarding and status propagation, not a live PR's readiness. Non-Windows CI skips the Windows check explicitly. #119 owns the shared invocation/recording helper; it is absent from this baseline, so this recipe uses the existing entrypoint directly and must consume that helper when delivered rather than introduce another launcher.
+The shell-boundary regression executes this exact fenced recipe in real Windows PowerShell with independently selected named values, a spaced checkout and controlled child exit results: `node --test scripts/windows-readiness-recipe.test.mjs`. Its argument-echo fixture intercepts before any GitHub action. It certifies forwarding and status propagation, not a live PR's readiness. Non-Windows CI skips the Windows check explicitly. The Node readiness entrypoint calls scripts/command.mjs for Git and GitHub CLI subprocesses.
 
 ## Connector observations
 
@@ -120,9 +120,9 @@ The tool orchestration must retain the foreground process and deliver its stdin 
 
 ## Pages publication validation
 
-Both automatic target-branch pushes (including content-only edits) and the existing manual Pages path must validate the selected commit and make only that validated build eligible for upload. Run the existing content-workflow checks, including their disposable edits and restoration builds, then validate the final canonical production build through the full overlay/preview/runner/browser sequence. Require terminal completion and final input stability, and upload that same `dist` artifact without rebuilding after validation. A focused fixture pass cannot replace this gate.
+Both automatic target-branch pushes (including content-only edits) and the existing manual Pages path must validate the selected commit and make only that validated build eligible for upload. Run npm run check:canonical before building once. Overlay, preview, isolated editing, runner and complete browser checks must all pass. Require terminal completion and final input stability, and upload that same `dist` artifact without rebuilding after validation. A focused fixture pass cannot replace this gate.
 
-Before the expensive browser stage and Pages eligibility, #119/NOVE-3 supplies the canonical fast content-expectation command. That command and shared invocation helper are absent from this baseline. The build's schema/content validation does not establish canonical rendered expectations; implementation remains partial until the dependency is delivered and consumed. A failed canonical check must stop expensive validation and artifact eligibility. See [current implementation evidence](issue-85-validation.md) for actual results and limitations.
+A failed canonical check must stop expensive validation and artifact eligibility. See [current implementation evidence](issue-85-validation.md) for actual results and limitations.
 
 Before any authorized merge, inspect the configured workflow triggers and state the target branch and its automatic deployment consequence. The readiness command reports applicable Pages publication before `READY`; this is information for the owner, not merge or deployment authorization. Preserve the guarded exact-head merge and obtain only the authorizations required by the current task.
 

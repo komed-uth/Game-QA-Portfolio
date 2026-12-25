@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { command } from '../command.mjs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,7 +9,6 @@ import { selectSuite } from '../browser/check-suites.mjs';
 
 // Test-only interpreter of this repository's small, literal workflow subset.
 // Unsupported control flow fails the fixture rather than assuming Actions semantics.
-// #119's independent fast canonical gate is absent: this fixture cannot certify it.
 function steps(source, indent) {
   assert.doesNotMatch(source, /^\s*(?:continue-on-error|timeout-minutes):/m, 'Fixture requires unmodified failure propagation');
   assert.doesNotMatch(source, new RegExp(`^ {${indent}}- (?!name:)`, 'm'), 'Fixture requires named steps in its supported workflow subset');
@@ -29,7 +28,7 @@ function steps(source, indent) {
   });
 }
 
-export async function runPagesPublicationFixture(t, { event, browserStatus = 'passed', failCommand, mutateBeforeEligibility = false } = {}) {
+export async function runPagesPublicationFixture(t, { event, canonicalDrift = false, browserStatus = 'passed', failCommand, mutateBeforeEligibility = false } = {}) {
   const workflow = (await readFile(new URL('../../.github/workflows/deploy-pages.yml', import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
   const action = (await readFile(new URL('../../.github/actions/validate-portfolio/action.yml', import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
   assert.match(workflow, /^on:\n  push:\n    branches: \[main\]\n  workflow_dispatch:\n/m);
@@ -46,18 +45,20 @@ export async function runPagesPublicationFixture(t, { event, browserStatus = 'pa
   const root = await mkdtemp(path.join(os.tmpdir(), 'pages workflow '));
   t.after(() => rm(root, { recursive: true, force: true }));
   const git = args => {
-    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true });
+    const result = command('git', args, { cwd: root });
     assert.equal(result.status, 0, result.stderr);
     return result.stdout.trim();
   };
   git(['init']);
   await mkdir(path.join(root, 'src'));
-  await writeFile(path.join(root, 'src/content.txt'), 'selected source');
+  const source = await readFile('src/data.ts', 'utf8');
+  await writeFile(path.join(root, 'src/data.ts'), canonicalDrift
+    ? source.replace('Professional introduction', 'Unreviewed title') : source);
   git(['add', 'src']);
   git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'selected commit']);
   const result = { commit: git(['rev-parse', 'HEAD']), commands: [], publication: [], diagnostics: [] };
   const dist = path.join(root, 'dist/index.html');
-  const commands = new Set(['npm ci', 'npm run check:project-dependencies', 'npm run build', 'npm run check:overlays', 'npm run check:preview', 'npx playwright install --with-deps chromium', 'npm run check:content-workflow', 'npm run check:runner', 'npm run check:browser']);
+  const commands = new Set(['npm ci', 'npm run check:canonical', 'npm run check:project-dependencies', 'node scripts/record-command.mjs build npm run build', 'npm run check:overlays', 'npm run check:preview', 'npx playwright install --with-deps chromium', 'npm run check:content-workflow', 'npm run check:runner', 'npm run check:browser']);
   async function execute(sequence) {
     let failure;
     for (const step of sequence) {
@@ -69,8 +70,12 @@ export async function runPagesPublicationFixture(t, { event, browserStatus = 'pa
         } else if (step.run) {
           assert.ok(commands.has(step.run), `Unsupported fixture command: ${step.run}`);
           result.commands.push(step.run);
+          if (step.run === 'npm run check:canonical') {
+            const check = command(process.execPath, ['scripts/check-canonical.mjs', '--definitions', path.join(root, 'src')]);
+            if (check.status !== 0) throw new Error(check.stderr);
+          }
           if (step.run === failCommand) throw new Error(`Command failed: ${step.run}`);
-          if (step.run === 'npm run build') {
+          if (step.run === 'node scripts/record-command.mjs build npm run build') {
             await mkdir(path.dirname(dist), { recursive: true });
             await writeFile(dist, 'production build from selected commit');
           }

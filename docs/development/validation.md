@@ -127,3 +127,7 @@ See [Focused About me checks](testing.md#focused-about-me-checks).
 ## Slideshow control removal
 
 See [Slideshow control removal](testing.md#slideshow-control-removal).
+
+## Content workflow safeguards
+
+See [Content workflow safeguards](testing.md#content-workflow-safeguards).

@@ -115,7 +115,8 @@ test('automatic and manual Pages paths share validation and retain successful-jo
   assert.ok(pages.indexOf('check-pages-eligibility.mjs') < pages.indexOf('actions/upload-pages-artifact'));
   assert.match(pages, /deploy:\s+needs: build/);
   assert.doesNotMatch(pages, /if:.*(?:always|failure|cancelled)/);
-  const sequence = ['npm run build', 'npm run check:overlays', 'npm run check:preview', 'npm run check:content-workflow', 'npm run check:runner', 'npm run check:browser'];
+  const sequence = ['npm run check:canonical', 'node scripts/record-command.mjs build npm run build', 'npm run check:overlays', 'npm run check:preview', 'npm run check:content-workflow', 'npm run check:runner', 'npm run check:browser'];
+  for (const step of sequence) assert.ok(shared.includes(step), step);
   for (let index = 1; index < sequence.length; index++) assert.ok(shared.indexOf(sequence[index - 1]) < shared.indexOf(sequence[index]));
   assert.match(shared, /Upload browser run evidence\s+if: always\(\)/);
 });

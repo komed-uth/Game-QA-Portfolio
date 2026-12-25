@@ -4,6 +4,17 @@ import path from 'node:path';
 
 const runs = new AsyncLocalStorage();
 
+export async function recordEditing(name, artifactDirectory, work) {
+  const started = Date.now();
+  const run = { name, artifactDirectory, log: console.log, elapsed: () => (Date.now() - started) + 'ms' };
+  try {
+    await runs.run(run, work);
+  } catch (error) {
+    console.error(run.warning ?? run.directory ?? 'No browser capture available');
+    throw error;
+  }
+}
+
 export function reportProgress(phase, context = {}) {
   const run = runs.getStore();
   if (!run) return;

@@ -2,12 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { captureRegion } from './capture-region.mjs';
 
-const copy = [
-  ['Professional introduction', 'I’m Komed Uthisanot, a Game QA Engineer with experience testing games across iOS, Android, Windows PC, and WebGL.'],
-  ['Background', 'My game QA experience began in 2019 at Jumbojumps (True Axion Interactive), where my responsibilities as a Junior QA Engineer included functional, compatibility, performance, and regression testing. On Project Regulus, I coordinated QA planning, requirements analysis, and task allocation for 3–4 QA colleagues. I also collaborated with developers, technical artists, and designers on defect investigation, performance bottlenecks, and gameplay balance.'],
-];
-const headings = [...copy.map(([title]) => title), 'Contact'];
-const profile = 'https://www.linkedin.com/in/komed-uthisanont-592388187/';
+import { copy, headings, profile, contactLabel, arrow } from '../approved-content.mjs';
 
 async function about(page) {
   await page.getByRole('heading', { name: 'About me', exact: true }).waitFor();
@@ -43,7 +38,7 @@ async function about(page) {
       return selected;
     }), 'Contact text is selectable');
   }
-  const contact = main.getByRole('link', { name: 'Contact me on LinkedIn ↗' });
+  const contact = main.getByRole('link', { name: contactLabel + ' ' + arrow });
   assert.equal(await contact.getAttribute('href'), profile);
   assert.equal(await contact.getAttribute('target'), '_blank');
   assert.match(await contact.getAttribute('rel'), /noopener/);

@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { command as runCommand } from './command.mjs';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -41,9 +41,11 @@ function parseArguments(args) {
 }
 
 function execute(command, args, { cwd, env = process.env, timeout = 30000 } = {}) {
-  const result = spawnSync(command, args, { cwd, env, encoding: 'utf8', timeout, windowsHide: true });
-  if (result.error) throw new NotReady(`${command} could not run (${result.error.code ?? result.error.message}).`);
-  return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
+  try {
+    return runCommand(command, args, { cwd, env, timeout });
+  } catch (error) {
+    throw new NotReady(`${command} could not run (${error.code ?? error.message}).`);
+  }
 }
 
 function git(root, args, timeout = 30000) {

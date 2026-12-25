@@ -7,7 +7,8 @@ import { checkPreviewStripLayout } from './preview-strip-layout.mjs';
 import { checkGalleryControlLayout } from './gallery-control-layout.mjs';
 import { prepareAfterNativeScroll } from './native-scroll.mjs';
 
-const projectNames = ['Invictus: Lost Soul', 'The Collectors', 'MeowMoney'];
+import { names, publishedDetails, accents as approvedAccents, collectorStore } from '../approved-content.mjs';
+const projectNames = Object.keys(publishedDetails);
 const viewports = [[360,840],[390,845],[845,390],[840,360],[800,1200],[1200,800],[899,700],[900,700],[901,700],[1366,768],[1920,1080]];
 
 export async function checkHeadingColors(page) {
@@ -67,7 +68,7 @@ async function checkIndependentGalleries(page) {
   await page.reload();
   const galleries = projectNames.map(name => page.getByRole('region', { name: name + ' mock images', exact: true }));
   const accents = await page.locator('.placeholder-project').evaluateAll(es => es.map(e => getComputedStyle(e).getPropertyValue('--project-accent').trim()));
-  assert.deepEqual(accents.map(value => value.toLowerCase()), ['#55dedb', '#55dedb', '#55dedb'], 'Project accents match the current owner content');
+  assert.deepEqual(accents.map(value => value.toLowerCase()), approvedAccents.map(value => value.toLowerCase()), 'Project accents match the current owner content');
   assert.equal(await page.locator('.placeholder-project .gallery-thumbnail').count(), 15);
   for (const gallery of galleries) {
     await waitForClockPhoto(gallery);
@@ -165,21 +166,16 @@ async function checkProject(page, projectName) {
   await section.waitFor();
   assert.equal(await page.getByRole('heading', { name: projectName, exact: true }).count(), 1);
   assert.deepEqual(await page.locator('main .project-title').allTextContents(),
-    ['Regulus the Advent', 'Father, Son & Holy Guns', 'Vecchio Furioso', ...projectNames]);
+    names);
   const preceding = projectNames.indexOf(projectName) === 0 ? 'Vecchio Furioso' : projectNames[projectNames.indexOf(projectName) - 1];
   assert.equal(await section.evaluate(e => e.previousElementSibling.querySelector('h2').textContent.trim()), preceding);
   assert(await page.locator('footer').last().isVisible(), 'Subsequent footer remains present');
-  const publishedDetails = {
-    'Invictus: Lost Soul': ['Medival themed Card PVP based game', 'QA Engineer || Acting Project Coordinator', 'Contribute with QA team to do multiple test workflow such as regression test, functionality test, visual test, and network stress test. Handling customer report from publisher', 'Unity | iOS, Android'],
-    'The Collectors': ['casual multiple player based mobile game', 'QA Engineer', 'Contribute with the team to handle multiplayer test', 'Unity | iOS, Android'],
-    'MeowMoney': ['Play to earn based game in Truemoney App include various of mini-game', 'QA Engineer', 'Help team colleague to do mini-game and main page functionality including game and business logic', 'Unity, Vue.js | iOS(WebGL), Android(WebGL)'],
-  };
   assert.deepEqual(await section.locator('.project-detail-label').allTextContents(), ['Project overview', 'My role', 'Responsibilities', 'Platforms']);
-  assert.deepEqual((await section.locator('.project-details p').allTextContents()).map(value => value.trim()), publishedDetails[projectName]);
+  assert.deepEqual((await section.locator('.project-details p').allTextContents()).map(value => value.trim()), publishedDetails[projectName].map(value => value.trim()));
   assert.equal(await section.locator('iframe').count(), 0, 'Image-only project has no video');
   const stores = section.locator('.store-links a');
   assert.equal(await stores.count(), projectName === 'The Collectors' ? 1 : 0);
-  if (projectName === 'The Collectors') assert.equal(await stores.getAttribute('href'), 'https://apps.apple.com/th/app/the-collectors/id1599452727?l=th&platform=ipad');
+  if (projectName === 'The Collectors') assert.equal(await stores.getAttribute('href'), collectorStore);
   assert.equal(await previews.count(), 5);
   assert.equal(await selected(gallery), 0, 'Image-only gallery starts on the first image');
   const sources = await previews.locator('img').evaluateAll(es => es.map(e => e.getAttribute('src')));

@@ -10,6 +10,7 @@ test('focused package commands use supported selectors and checkout dependency g
     ['check:video', '--video-only'],
     ['check:gameplay-layout', '--gameplay-layout-only'],
     ['check:gallery-keyboard', '--gallery-keyboard-only'],
+    ['check:gameplay-fixtures', '--gameplay-fixtures-only'],
     ['check:fixtures', '--gameplay-fixtures-only'],
   ]) {
     assert.equal(scripts[command], `node scripts/check-browser.mjs ${selector}`);
@@ -19,7 +20,7 @@ test('focused package commands use supported selectors and checkout dependency g
 
 const cases = [
   { mode: '--about-me-only', checks: ['about-me'], reports: false },
-  { mode: undefined, checks: ['skills', 'about-me', 'placeholder-showcases', 'video', 'slideshow', 'photos', 'gameplay-previews', 'gameplay-fixtures',
+  { mode: undefined, checks: ['gameplay-fixtures', 'skills', 'about-me', 'placeholder-showcases', 'video', 'slideshow', 'photos', 'gameplay-previews',
     'evidence-modal', 'evidence-interactions', 'report-layout', 'overlay-fixture', 'report-interactions'], reports: true },
   { mode: '--skills-only', checks: ['skills'], reports: false },
   { mode: '--reports-only', checks: ['report-layout', 'overlay-fixture', 'report-interactions'], reports: true },

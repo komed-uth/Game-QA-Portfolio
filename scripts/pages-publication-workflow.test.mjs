@@ -9,9 +9,16 @@ for (const event of ['push', 'workflow_dispatch']) {
     assert.deepEqual(result.publication, ['upload:dist', 'deploy']);
     assert.equal(result.uploadedBuild, 'production build from selected commit');
     assert.equal(result.uploadedCommit, result.commit);
-    assert.equal(result.commands.filter(command => command === 'npm run build').length, 1);
-    assert.ok(result.commands.indexOf('npm run build') < result.commands.indexOf('npm run check:browser'));
+    assert.equal(result.commands.filter(command => command === 'node scripts/record-command.mjs build npm run build').length, 1);
+    assert.ok(result.commands.indexOf('node scripts/record-command.mjs build npm run build') < result.commands.indexOf('npm run check:browser'));
     assert.deepEqual(result.commands.slice(result.commands.indexOf('npm run check:browser') + 1), []);
+  });
+  test(`${event} canonical drift stops validation before build or browser startup`, async t => {
+    const result = await runPagesPublicationFixture(t, { event, canonicalDrift: true });
+    assert.match(result.failure, /FAIL: canonical content: .*title.*Unreviewed title/);
+    assert.deepEqual(result.commands, ['npm ci', 'npm run check:project-dependencies', 'npm run check:canonical']);
+    assert.deepEqual(result.publication, []);
+    assert.deepEqual(result.diagnostics, ['browser-validation-evidence']);
   });
   for (const browserStatus of ['failed', 'cancelled', 'incomplete', 'obsolete']) {
     test(`${event} ${browserStatus} validation prevents Pages upload and deployment`, async t => {

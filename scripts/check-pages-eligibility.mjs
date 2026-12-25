@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { command } from './command.mjs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,7 +10,7 @@ import { validateCompleteBrowserSummary } from './complete-browser-summary.mjs';
 export async function checkPagesEligibility(root, expectedCommit) {
   assert.match(expectedCommit ?? '', /^[a-f0-9]{40}$/i, 'An exact publication commit is required');
   const git = args => {
-    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000 });
+    const result = command('git', args, { cwd: root, timeout: 30000 });
     assert.equal(result.status, 0, `Git ${args[0]} must succeed: ${result.stderr}`);
     return result.stdout.trim();
   };

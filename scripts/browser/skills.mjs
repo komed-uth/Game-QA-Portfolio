@@ -3,23 +3,7 @@ import { checkCoverageRemoval, checkRegulusTransition } from './homepage-footer.
 import { captureRegion } from './capture-region.mjs';
 
 // Ticket #77: compare rendered copy with the owner-approved issue text.
-const capabilities = [
-  ['Functional, compatibility, and regression testing', 'Experience testing games across mobile, Windows PC, and WebGL.'],
-  ['Performance investigation', 'Collaborated with technical artists to identify bottlenecks on low-end devices. Portfolio examples include Android profiling with ARM Streamline and PC GPU analysis with Microsoft PIX.'],
-  ['Defect investigation and reporting', 'Documented bugs in detail and worked with developers to investigate them.'],
-  ['Gameplay balance testing', 'Worked with designers to test character builds and boss encounters.'],
-  ['QA coordination', 'Coordinated planning, requirements analysis, and task allocation for 3–4 QA colleagues on Project Regulus.'],
-  ['Internal tooling', 'Used basic JavaScript in Google Apps Script to build a Google Sheets tool for managing Jira ticket data.'],
-];
-const tools = [
-  ['Jira', 'Working with QA ticket information.'],
-  ['Google Sheets and Google Apps Script', 'Managing ticket data and building internal workflow tools.'],
-  ['Jenkins', 'Verifying frontend and backend build results, adjusting settings, and downloading builds for testing.'],
-  ['ARM Streamline', 'Android performance profiling.'],
-  ['Microsoft PIX', 'PC GPU capture and rendering analysis.'],
-  ['Unity', 'Engine experience, including programming a university mixed-reality VR karaoke project.'],
-  ['Codex', 'Able to adatp AI workflow in initial workflow'],
-];
+import { capabilities, tools, expected } from '../approved-content.mjs';
 
 export default async function check(page) {
   const base = new URL(page.url());
@@ -41,7 +25,7 @@ export default async function check(page) {
     const main = page.getByRole('main');
     await checkCoverageRemoval(page);
     assert.deepEqual(await main.getByRole('heading', { level: 2 }).allTextContents(),
-      ['QA capabilities', 'Tools', 'Performance testing']);
+      expected.skillsPage.sections.map(section => section.title));
     for (const [region, copy] of [['QA capabilities', capabilities], ['Tools', tools]]) {
       const group = main.getByRole('region', { name: region, exact: true });
       assert.deepEqual(await group.getByRole('heading', { level: 3 }).allTextContents(), copy.map(([title]) => title));
@@ -96,7 +80,7 @@ export default async function check(page) {
       ['Vecchio Furioso · PIX GPU usage analysis', 'pix-capture',
         'Open full-size Microsoft PIX capture for Vecchio Furioso', 'Vecchio Furioso · PIX GPU usage analysis'],
     ]) {
-      await descriptions.getByRole('link', { name: name + ' →', exact: true }).click();
+      await descriptions.getByRole('link', { name: name + ' ' + expected.skillsPage.evidenceActionSuffix, exact: true }).click();
       assert.equal(new URL(page.url()).hash, '#/skills' + '?evidence=' + evidence);
       await page.waitForFunction(id => document.activeElement?.id === id, evidence);
       const target = page.locator('#' + evidence);

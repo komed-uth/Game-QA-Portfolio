@@ -16,7 +16,7 @@ const galleryKeyboard = { name: 'gallery-keyboard', module: './gallery-keyboard.
 
 const suites = new Map([
   [undefined, { label: 'complete portfolio suite', result: 'portfolio', reports: true,
-    checks: [skills, aboutMe, placeholders, video, slideshow, photos, gameplay, fixtures, evidence, interactions, reportLayout, overlays, reports] }],
+    checks: [fixtures, skills, aboutMe, placeholders, video, slideshow, photos, gameplay, evidence, interactions, reportLayout, overlays, reports] }],
   ['--skills-only', { label: 'Skills and legacy links', result: 'Skills', reports: false, checks: [skills] }],
   ['--about-me-only', { label: 'About me and contact', result: 'About me', reports: false, checks: [aboutMe] }],
   ['--reports-only', { label: 'reports and overlay fixture', result: 'report', reports: true, checks: [reportLayout, overlays, reports] }],

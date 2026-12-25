@@ -4,15 +4,17 @@
 
 Before implementation and after connector-created commits, synchronize with the intended remote branch using [history guidance](docs/development/validation.md#synchronize-history-before-implementation) and [connector-commit guidance](docs/development/validation.md#after-connector-created-commits).
 
-## Issue tracker
+## Agent skills
+
+### Issue tracker
 
 Issues and specifications live in GitHub Issues. Use `gh` when available, or the connected GitHub tools if it is unavailable. See [issue-tracker guidance](docs/agents/issue-tracker.md).
 
-## Triage labels
+### Triage labels
 
 Use the default labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, and `wontfix`. See [triage-label guidance](docs/agents/triage-labels.md).
 
-## Domain docs
+### Domain docs
 
 This is a single-context repository with a root `GLOSSARY.md` and `docs/adr/`. Read the glossary and relevant decisions before changing domain language or behavior. See [domain guidance](docs/agents/domain.md).
 

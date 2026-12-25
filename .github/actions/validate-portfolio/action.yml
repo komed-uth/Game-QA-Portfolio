@@ -9,9 +9,12 @@ runs:
     - name: Check project dependency readiness
       shell: bash
       run: npm run check:project-dependencies
+    - name: Check canonical content
+      shell: bash
+      run: npm run check:canonical
     - name: Build portfolio
       shell: bash
-      run: npm run build
+      run: node scripts/record-command.mjs build npm run build
     - name: Check overlays
       shell: bash
       run: npm run check:overlays
@@ -36,6 +39,8 @@ runs:
       with:
         name: browser-validation-evidence
         path: |
+          .scratch/commands/
+          .scratch/content-runs/
           .scratch/browser-runs/
           .scratch/browser-checks/
         if-no-files-found: ignore
